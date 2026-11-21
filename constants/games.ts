@@ -16,6 +16,11 @@ export type GameInfo = {
   image: TrimmedImageSpec;
   /** Cenário atrás do personagem, na vitrine e no ícone */
   background: ImageSourcePropType;
+  /**
+   * Ajuste do tamanho do personagem no quadrado grande da vitrine, para os 3 parecerem da mesma
+   * escala (padrão: 1)
+   */
+  showcaseScale?: number;
 };
 
 /** Elfo do jogo Elfo Matemático (elfoJogo.png): olha e aponta o arco para a direita */
@@ -54,6 +59,8 @@ export const GAMES: GameInfo[] = [
     description: 'Resolva as equações para impedir que os monstros alcancem o elfo.',
     image: ELF_IMAGE,
     background: require('@/assets/images/cenarios/cenarioElfo.png'),
+    // O elfo parecia maior que os outros personagens: 7% menor
+    showcaseScale: 0.93,
   },
   {
     id: 'goblin-ortografico',

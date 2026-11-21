@@ -64,6 +64,7 @@ export function ProfileTemplate({
   return (
     <HelpLayout
       keyboardAware
+      scenery={user.background?.image.source}
       topBar={<TopBar onTabPress={handleTabPress} />}
       overlay={
         <Toast message={toastMessage ?? ''} visible={toastMessage !== null} onHide={onToastHide} />

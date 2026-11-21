@@ -1,3 +1,4 @@
+import { Image as SceneImage } from 'expo-image';
 import { Image, ImageSourcePropType, StyleSheet, View } from 'react-native';
 
 import { Palette } from '@/constants/theme';
@@ -17,6 +18,11 @@ type Props = {
    * o rosto ficar à mostra. Tem prioridade sobre `source`.
    */
   character?: TrimmedImageSpec;
+  /**
+   * Cenário que preenche o círculo atrás do personagem, no lugar da cor. Usa o expo-image, que
+   * decodifica no tamanho do círculo: os cenários são PNGs grandes.
+   */
+  background?: ImageSourcePropType;
 };
 
 /**
@@ -29,6 +35,7 @@ export function Avatar({
   showSilhouette = true,
   source,
   character,
+  background,
 }: Props) {
   // Medidas da silhueta foram tiradas para 26dp; em outros tamanhos, tudo escala junto
   const k = size / SIZE;
@@ -39,6 +46,9 @@ export function Avatar({
         styles.circle,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: color },
       ]}>
+      {background ? (
+        <SceneImage source={background} contentFit="cover" style={StyleSheet.absoluteFill} />
+      ) : null}
       {character ? (
         <Image
           source={character.source}

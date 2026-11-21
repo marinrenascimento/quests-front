@@ -243,8 +243,8 @@ export const PROFILE_CONTENT = {
   confirmPasswordMismatch: 'As Senhas Não Coincidem.',
 
   avatarTitle: 'Escolher Avatar',
-  basicAvatarsTitle: 'Sem Upgrade',
-  upgradedAvatarsTitle: 'Com Upgrade',
+  basicAvatarsTitle: 'Versão 1',
+  upgradedAvatarsTitle: 'Versão 2',
   backgroundTitle: 'Escolher Fundo',
   noBackgroundLabel: 'Sem Fundo',
   noBackgroundIcon: 'image-off-outline' as IconName,

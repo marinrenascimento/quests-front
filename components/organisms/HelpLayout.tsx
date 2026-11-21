@@ -1,6 +1,15 @@
 import { ReactNode, RefObject } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  ImageSourcePropType,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
+import { FADED_SCENERY_HEIGHT_RATIO, FadedScenery } from '@/components/atoms/FadedScenery';
 import { Palette } from '@/constants/theme';
 import { useLayoutPadding } from '@/hooks/useLayoutPadding';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
@@ -30,6 +39,11 @@ type Props = {
   overlay?: ReactNode;
   /** Referência do ScrollView do conteúdo (ex.: rolar até o fim). Só com scrollable. */
   scrollRef?: RefObject<ScrollView | null>;
+  /**
+   * Cenário esmaecido fixo na base da tela, atrás do conteúdo, como na Home: não acompanha a
+   * rolagem. Sem ele, o fundo é só o cinza. Opcional (hoje, o fundo escolhido no Perfil).
+   */
+  scenery?: ImageSourcePropType;
 };
 
 // Medidas do mockup da Help, em px
@@ -51,7 +65,9 @@ export function HelpLayout({
   keyboardAware = false,
   overlay,
   scrollRef,
+  scenery,
 }: Props) {
+  const { height: windowHeight } = useWindowDimensions();
   const { scale } = useMockupScale(HELP_MOCKUP_WIDTH);
   const { layoutWidth, paddingHorizontal, paddingTop, paddingBottom } = useLayoutPadding();
 
@@ -91,18 +107,23 @@ export function HelpLayout({
   return (
     <View style={styles.screen}>
       {topBar}
-      {overlay ? (
-        <View style={styles.scroll}>
-          {body}
+      <View style={styles.scroll}>
+        {/* Fora do ScrollView: o cenário fica parado enquanto o conteúdo rola por cima */}
+        {scenery ? (
+          <FadedScenery
+            source={scenery}
+            height={Math.round(windowHeight * FADED_SCENERY_HEIGHT_RATIO)}
+          />
+        ) : null}
+        {body}
+        {overlay ? (
           <View
             pointerEvents="box-none"
             style={[styles.overlay, { width: layoutWidth, paddingHorizontal, paddingTop }]}>
             {overlay}
           </View>
-        </View>
-      ) : (
-        body
-      )}
+        ) : null}
+      </View>
     </View>
   );
 }

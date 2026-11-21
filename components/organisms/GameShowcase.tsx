@@ -8,6 +8,7 @@ import {
 } from 'react-native';
 
 import { GameIconButton } from '@/components/molecules/GameIconButton';
+import { GameInfoPanel } from '@/components/molecules/GameInfoPanel';
 import { GameShowcaseCard } from '@/components/molecules/GameShowcaseCard';
 import type { GameInfo } from '@/constants/games';
 import { useLayoutPadding } from '@/hooks/useLayoutPadding';
@@ -24,13 +25,15 @@ type Props = {
 };
 
 // Medidas em px do mockup da Help (a tela Jogos não tem mockup)
+const PANEL_TOP = 11;
 const ICONS_TOP = 14;
 const ICONS_GAP = 11;
 
 /**
- * Vitrine da tela Jogos: um quadrado grande que mostra um jogo por vez, arrastando para o lado, e os
- * ícones dos jogos embaixo. O ícone do jogo em exibição fica em destaque, e tocar em outro leva o
- * quadrado grande até ele. Tocar no quadrado grande abre o jogo.
+ * Vitrine da tela Jogos: um quadrado grande que mostra um jogo por vez (cenário e personagem),
+ * arrastando para o lado; abaixo, o retângulo verde com o título e a descrição do jogo em exibição;
+ * e, por fim, os ícones dos jogos. O ícone do jogo em exibição fica em destaque, e tocar em outro
+ * leva o quadrado grande até ele. Tocar no quadrado grande abre o jogo.
  */
 export function GameShowcase({ games, onGamePress, iconLabel, playHint }: Props) {
   const { scale } = useMockupScale(HELP_MOCKUP_WIDTH);
@@ -64,15 +67,37 @@ export function GameShowcase({ games, onGamePress, iconLabel, playHint }: Props)
         renderItem={({ item }) => (
           <GameShowcaseCard
             name={item.name}
-            description={item.description}
             accessibilityHint={playHint(item.description)}
             image={item.image}
             background={item.background}
             size={side}
+            characterScale={item.showcaseScale}
             onPress={() => onGamePress(item)}
           />
         )}
       />
+      {/*
+        Os 3 retângulos ficam um sobre o outro (margem negativa) e só o do jogo em exibição aparece:
+        a altura é a do texto mais longo, então os ícones não pulam ao trocar de jogo. Os escondidos
+        ficam fora do leitor de tela.
+      */}
+      <View style={[styles.panels, { marginTop: scale(PANEL_TOP) }]}>
+        {games.map((game, index) => {
+          const active = index === activeIndex;
+          return (
+            <View
+              key={game.id}
+              accessibilityElementsHidden={!active}
+              importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
+              style={[
+                { width: side, marginLeft: index === 0 ? 0 : -side },
+                !active && styles.hidden,
+              ]}>
+              <GameInfoPanel name={game.name} description={game.description} style={styles.panel} />
+            </View>
+          );
+        })}
+      </View>
       <View style={[styles.icons, { gap: iconsGap, marginTop: scale(ICONS_TOP) }]}>
         {/* Sempre 3 jogos: um .map simples basta */}
         {games.map((game, index) => (
@@ -92,6 +117,16 @@ export function GameShowcase({ games, onGamePress, iconLabel, playHint }: Props)
 }
 
 const styles = StyleSheet.create({
+  panels: {
+    flexDirection: 'row',
+  },
+  // Estica até a altura do texto mais longo
+  panel: {
+    flex: 1,
+  },
+  hidden: {
+    opacity: 0,
+  },
   icons: {
     flexDirection: 'row',
   },

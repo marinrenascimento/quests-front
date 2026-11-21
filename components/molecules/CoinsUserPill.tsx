@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/atoms/Avatar';
 import { TrimmedImage } from '@/components/atoms/TrimmedImage';
@@ -11,6 +11,8 @@ type Props = {
   userName: string;
   /** Avatar escolhido pelo usuário */
   avatar: TrimmedImageSpec;
+  /** Fundo escolhido pelo usuário, atrás do avatar. Sem ele, o círculo fica branco. */
+  background?: ImageSourcePropType;
   onPress?: () => void;
 };
 
@@ -18,7 +20,7 @@ type Props = {
 const BAG_IMAGE_SIZE = { width: 1024, height: 1024 };
 const BAG_CONTENT = { x: 195, y: 219, width: 607, height: 624 };
 
-export function CoinsUserPill({ coins, userName, avatar, onPress }: Props) {
+export function CoinsUserPill({ coins, userName, avatar, background, onPress }: Props) {
   const formattedCoins = formatThousands(coins);
 
   return (
@@ -41,7 +43,7 @@ export function CoinsUserPill({ coins, userName, avatar, onPress }: Props) {
             {userName}
           </Text>
         </View>
-        <Avatar character={avatar} />
+        <Avatar character={avatar} background={background} />
       </View>
       {/* A sacola fica por cima da borda esquerda da pílula e sai um pouco para fora */}
       <TrimmedImage

@@ -19,7 +19,7 @@ type Props = {
   /** Rótulo do avatar, lido pelo leitor de tela */
   avatarLabel: string;
   avatar: TrimmedImageSpec;
-  /** Fundo atrás do avatar. Sem ele, o quadro fica verde escuro. */
+  /** Fundo atrás do avatar. Sem ele, o quadro fica branco. */
   background?: TrimmedImageSpec;
   /** Nível e faixa (ex.: "Nível 10 · Ametista") e o ícone da faixa */
   levelLabel: string;
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     overflow: 'hidden',
-    backgroundColor: Palette.forest,
+    backgroundColor: Palette.white,
   },
   name: {
     textAlign: 'center',

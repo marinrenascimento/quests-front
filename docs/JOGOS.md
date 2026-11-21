@@ -33,8 +33,9 @@ A pilha fica em `app/(tabs)/jogos/_layout.tsx`, e a aba é registrada em `app/(t
 |---------|-----------|
 | `constants/games.ts` | Lista dos jogos, textos, níveis (`GameDifficulty`), valores de cada jogo, das partidas (`GAME_MATCH_CONFIG`) e imagens. |
 | `components/templates/GameSetupTemplate.tsx` | A preparação de um jogo: como jogar, a escolha do nível e "Jogar". Recebe os textos e os níveis por props. |
-| `components/organisms/GameShowcase.tsx` | A vitrine da tela Jogos: o quadrado grande, que arrasta para o lado (`FlatList` horizontal com `pagingEnabled`), e os ícones. |
-| `components/molecules/GameShowcaseCard.tsx` | O quadrado grande: cenário, personagem, título e descrição. O toque abre o jogo. |
+| `components/organisms/GameShowcase.tsx` | A vitrine da tela Jogos: o quadrado grande, que arrasta para o lado (`FlatList` horizontal com `pagingEnabled`), o retângulo verde do jogo em exibição e os ícones. Os 3 retângulos ficam um sobre o outro e só o do jogo em exibição aparece, para a altura não mudar ao trocar de jogo. |
+| `components/molecules/GameShowcaseCard.tsx` | O quadrado grande: cenário e personagem, perto da base. O toque abre o jogo. |
+| `components/molecules/GameInfoPanel.tsx` | O retângulo verde abaixo do quadrado grande: título e descrição do jogo. |
 | `components/molecules/GameIconButton.tsx` | Um ícone: o toque leva o quadrado grande até o jogo. |
 | `components/atoms/GameSceneImage.tsx` | Um quadrado com o cenário e o personagem por cima. Usa o `expo-image`, porque os cenários são PNGs grandes. |
 | `hooks/useGameMatches.ts` | Partidas: calcula a partida atual a partir dos acertos e soma os pontos às moedas do usuário. |
@@ -252,7 +253,9 @@ Com `npx expo start`, abra o app e confira.
 **Tela Jogos**
 
 - [ ] Home > Jogos abre a vitrine, com o Elfo no quadrado grande e o ícone dele em destaque.
-- [ ] Arrastar para o lado mostra outro jogo, e o destaque do ícone acompanha.
+- [ ] O quadrado grande mostra só o cenário e o personagem, perto da base e sem encostar na borda.
+- [ ] Abaixo dele, o retângulo verde mostra o título e a descrição do jogo em exibição.
+- [ ] Arrastar para o lado mostra outro jogo, e o retângulo verde e o destaque do ícone acompanham. Os ícones não mudam de lugar.
 - [ ] Tocar num ícone leva o quadrado grande até o jogo, sem abrir.
 - [ ] Tocar no quadrado grande abre a preparação do jogo em exibição.
 

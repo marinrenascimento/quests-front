@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { FadedScenery } from '@/components/atoms/FadedScenery';
+import { FADED_SCENERY_HEIGHT_RATIO, FadedScenery } from '@/components/atoms/FadedScenery';
 import { Palette } from '@/constants/theme';
 import { useMockupScale } from '@/hooks/useMockupScale';
 
@@ -19,8 +19,6 @@ type Props = {
 
 /** Banner: ~29% da área abaixo do TopBar (167 de 572px no mockup) */
 const BANNER_HEIGHT_RATIO = 0.29;
-/** Cenário de fundo: ~1/3 inferior da tela */
-const SCENERY_HEIGHT_RATIO = 0.36;
 
 /**
  * Esqueleto da Home: TopBar, banner e duas colunas sobre o fundo cinza, com o cenário
@@ -40,7 +38,7 @@ export function HomeLayout({ topBar, banner, sidebar, children }: Props) {
     <View style={styles.screen}>
       {topBar}
       <View style={styles.body} onLayout={(event) => setBodyHeight(event.nativeEvent.layout.height)}>
-        <FadedScenery height={Math.round(windowHeight * SCENERY_HEIGHT_RATIO)} />
+        <FadedScenery height={Math.round(windowHeight * FADED_SCENERY_HEIGHT_RATIO)} />
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={{ paddingBottom: insets.bottom + scale(12) }}

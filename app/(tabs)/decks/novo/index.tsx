@@ -13,12 +13,14 @@ import { useDeckCreation } from '@/hooks/useDeckCreation';
 import { useDeckForm } from '@/hooks/useDeckForm';
 import { useDecks } from '@/hooks/useDecks';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 
 export default function NewDeckScreen() {
   const router = useRouter();
   const form = useDeckForm({ nameRequiredMessage: DECK_FORM_CONTENT.nameRequired });
   const { linkedCards, linkedToastVisible, hideLinkedToast, resetDraft } = useDeckCreation();
   const { createDeck } = useDecks();
+  const guard = useSubmitGuard();
   const [confirmVisible, setConfirmVisible] = useState(false);
   const openConfirm = useCallback(() => setConfirmVisible(true), []);
   // Só ter card vinculado conta como algo a perder (nome e descrição sozinhos, não)
@@ -53,14 +55,16 @@ export default function NewDeckScreen() {
         onBack={hasLinkedCards ? openConfirm : handleLeave}
         onSave={() => {
           if (form.validate()) {
-            // Cria em memória (Meus Decks passa a listá-lo no início da grade)
-            // TODO: salvar o deck e os cards no back.
-            createDeck({
-              title: form.name.trim(),
-              description: form.description.trim(),
-              cards: linkedCards,
+            // Salva o deck e os cards no back (Meus Decks passa a listá-lo no início da grade).
+            // Com erro, o aviso aparece e o cadastro continua como estava.
+            guard(async () => {
+              const deck = await createDeck({
+                title: form.name.trim(),
+                description: form.description.trim(),
+                cards: linkedCards,
+              });
+              if (deck) handleLeave();
             });
-            handleLeave();
           }
         }}
         onCancel={openConfirm}

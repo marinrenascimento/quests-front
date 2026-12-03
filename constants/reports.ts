@@ -61,3 +61,24 @@ export const REPORT_TOGGLE_LABELS: Record<ReportPeriod, string> = {
   semanal: 'Mostrar Relatório Mensal',
   mensal: 'Mostrar Relatório Semanal',
 };
+
+/** Textos fixos de cada relatório (os valores vêm do back) */
+export const REPORT_CONTENT = {
+  semanal: {
+    title: 'Relatório Semanal',
+    hoursLabel: 'Horas Esta Semana',
+    chartTitle: 'Horas de Estudo - Semana',
+    subjectsTitle: 'Desempenho por Matéria',
+  },
+  mensal: {
+    title: 'Relatório Mensal',
+    hoursLabel: 'Horas Este Mês',
+    chartTitle: 'Horas de Estudo',
+    subjectsTitle: 'Desempenho por Matéria Neste Mês',
+  },
+  correctLabel: 'Questões Acertadas',
+  accuracyLabel: 'Taxa de Acerto',
+  streakLabel: 'Sequência de Dias',
+  /** Sequência de dias, exibida em caixa alta (ex.: "5 DIAS") */
+  streakValue: (days: number) => `${days} ${days === 1 ? 'DIA' : 'DIAS'}`,
+};

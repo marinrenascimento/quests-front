@@ -6,6 +6,7 @@ export type SpellingRound = {
   correct: string;
   shown: string;
   options: string[];
+  meaning: string;
 };
 
 /**
@@ -18,9 +19,10 @@ export function buildRounds(words: SpellingWord[], previousCorrect?: string): Sp
   if (order.length > 1 && order[0].correct === previousCorrect) {
     [order[0], order[1]] = [order[1], order[0]];
   }
-  return order.map(({ correct, shown, wrong }) => ({
+  return order.map(({ correct, shown, wrong, meaning }) => ({
     correct,
     shown,
+    meaning,
     options: shuffle([correct, ...wrong]),
   }));
 }

@@ -12,15 +12,16 @@ import {
 import { BACK_LABEL } from '@/constants/helpContent';
 import { useExams } from '@/hooks/useExams';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { useQuestionForm } from '@/hooks/useQuestionForm';
 
 /** Adicionar Questão aberto pelo "Adicionar Questão" de uma prova que já existe */
 export default function AddExamQuestionScreen() {
   const router = useRouter();
   const { provaId } = useLocalSearchParams<{ provaId: string }>();
-  // TODO: substituir pelos dados do back.
   const { getExam, addQuestion } = useExams();
   const exam = getExam(provaId);
+  const guard = useSubmitGuard();
   const form = useQuestionForm({
     requiredMessages: {
       discipline: QUESTION_FORM_CONTENT.disciplineRequired,
@@ -61,10 +62,11 @@ export default function AddExamQuestionScreen() {
         onSave={() => {
           const question = form.submit();
           if (question && exam) {
-            // Entra no fim da prova, que mostra o toast de sucesso ao voltar
-            // TODO: salvar a questão no back.
-            addQuestion(exam.id, question);
-            handleLeave();
+            // Salva no fim da prova, que mostra o toast de sucesso ao voltar. Com erro, o aviso
+            // aparece e os campos continuam como estavam.
+            guard(async () => {
+              if (await addQuestion(exam.id, question)) handleLeave();
+            });
           }
         }}
         onCancel={openConfirm}

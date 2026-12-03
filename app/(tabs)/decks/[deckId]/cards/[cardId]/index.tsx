@@ -21,9 +21,8 @@ export default function ViewDeckCardScreen() {
   const router = useRouter();
   const { deckId, cardId } = useLocalSearchParams<{ deckId: string; cardId: string }>();
   const { decks, getDeckCards, deleteCard } = useDecks();
-  // Mesmo catálogo de disciplinas e conteúdos do formulário (o mock + os criados no app)
+  // Mesmo catálogo de disciplinas e conteúdos do formulário (o do back)
   const { disciplines, contents } = useSubjects();
-  // TODO: substituir pelos dados do back.
   const deck = decks.find((item) => item.id === deckId);
   const found = deck ? getDeckCards(deck).find((item) => item.id === cardId) : undefined;
   // Card excluído aqui: continua na tela enquanto ela sai (sem piscar "Não Encontrado")
@@ -43,15 +42,21 @@ export default function ViewDeckCardScreen() {
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     // Fecha antes de navegar, para o modal não aparecer durante a troca de tela
     setDeleteVisible(false);
     if (!deck || !found) {
       return;
     }
-    // TODO: excluir o card (e o deck, se era o último card) no back.
-    setRemovedCard(found);
-    if (deleteCard(deck.id, found.id)) {
+    // Exclui no back (e o deck junto, se era o último card). Com erro, o aviso aparece e o
+    // card continua na tela.
+    const removed = found;
+    const result = await deleteCard(deck.id, removed.id);
+    if (!result) {
+      return;
+    }
+    setRemovedCard(removed);
+    if (result.deckDeleted) {
       // Era o último card: o deck também saiu, e a tela volta para Meus Decks (RN-034, RN-035)
       if (router.canDismiss()) {
         router.dismissTo('/(tabs)/decks');

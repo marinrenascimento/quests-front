@@ -14,6 +14,7 @@ import { useExamCreation } from '@/hooks/useExamCreation';
 import { useExamForm } from '@/hooks/useExamForm';
 import { useExams } from '@/hooks/useExams';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { useSubjectNames } from '@/hooks/useSubjects';
 
 /** Criar Nova Prova, aberta pelo botão de Minhas Provas */
@@ -22,6 +23,7 @@ export default function NewExamScreen() {
   const form = useExamForm({ nameRequiredMessage: EXAM_FORM_CONTENT.nameRequired });
   const { draftQuestions, addedToastVisible, hideAddedToast, resetDraft } = useExamCreation();
   const { createExam } = useExams();
+  const guard = useSubmitGuard();
   const { disciplineNames, contentNames } = useSubjectNames();
   const [confirmVisible, setConfirmVisible] = useState(false);
   const openConfirm = useCallback(() => setConfirmVisible(true), []);
@@ -70,10 +72,13 @@ export default function NewExamScreen() {
         onBack={hasQuestions ? openConfirm : handleLeave}
         onSave={() => {
           if (form.validate()) {
-            // Cria em memória (Minhas Provas passa a listá-la no início da grade)
-            // TODO: salvar a prova e as questões no back.
-            createExam({ title: form.name.trim(), questions: draftQuestions });
-            handleLeave();
+            // Salva a prova e as questões no back (Minhas Provas passa a listá-la no início da
+            // grade). Com erro, o aviso aparece e o cadastro continua como estava.
+            guard(async () => {
+              if (await createExam({ title: form.name.trim(), questions: draftQuestions })) {
+                handleLeave();
+              }
+            });
           }
         }}
         onCancel={openConfirm}

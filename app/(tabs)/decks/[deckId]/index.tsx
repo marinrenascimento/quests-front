@@ -24,10 +24,9 @@ type RemovedDeck = { deck: Deck; items: FlashcardCardItem[] };
 export default function DeckCardsScreen() {
   const router = useRouter();
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
-  // TODO: substituir pelos dados do back.
   const { decks, getDeckCards, deleteCard, cardAddedToastDeckId, hideCardAddedToast } =
     useDecks();
-  // Mesmo catálogo de disciplinas e conteúdos do formulário (o mock + os criados no app)
+  // Mesmo catálogo de disciplinas e conteúdos do formulário (o do back)
   const { disciplineNames, contentNames } = useSubjectNames();
   const deck = decks.find((item) => item.id === deckId);
   const cards = useMemo(() => (deck ? getDeckCards(deck) : []), [deck, getDeckCards]);
@@ -63,17 +62,18 @@ export default function DeckCardsScreen() {
     }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     // Fecha antes de qualquer navegação, para o modal não aparecer durante a troca de tela
     setDeleteVisible(false);
     if (!deck || !cardToDelete) {
       return;
     }
-    // TODO: excluir o card (e o deck, se era o último card) no back.
-    const deckDeleted = deleteCard(deck.id, cardToDelete.id);
-    if (deckDeleted) {
+    // Exclui no back (e o deck junto, se era o último card). Com erro, o aviso aparece.
+    const items = cardItems;
+    const result = await deleteCard(deck.id, cardToDelete.id);
+    if (result?.deckDeleted) {
       // Não existe deck sem cards: o deck saiu de Meus Decks, e a tela volta para lá
-      setRemovedDeck({ deck, items: cardItems });
+      setRemovedDeck({ deck, items });
       leaveToDecks();
     }
   };

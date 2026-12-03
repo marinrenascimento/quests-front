@@ -2,7 +2,15 @@
 
 Guia para quem vai mexer na tela Jogos ou acrescentar um jogo. O que cada tela **deve fazer** está em `REGRAS_DE_NEGOCIO.md`, seções 13 e 14 (RN-270 em diante). Este arquivo explica **como o código faz**.
 
-Os jogos são só do front: não há rota no back. Só os pontos das partidas ficam com o usuário, em memória. O que o back vai precisar está em `quests-back/docs/RASCUNHO_BACKEND.md`, seção 7.8.
+Hoje o app joga só com os dados dele: as listas em `constants/` e os pontos somados em memória pelo `useGameMatches`. O back já tem o que a integração vai usar (README do back e `docs/RASCUNHO_BACKEND.md`, seção 7.8):
+
+| Rota do back | Troca no app |
+|--------------|--------------|
+| `POST /game-matches` `{ gameId, difficulty }` | O `addCoins` do `useGameMatches`: cada partida completa registra 1 ponto. |
+| `GET /games/spelling/words?difficulty=` | `MOCK_SPELLING_WORDS[dificuldade]`, no mesmo formato (`correct`, `shown`, `wrong`, `meaning`). |
+| `GET /games/word-search/questions?difficulty=` | `MOCK_WORD_SEARCH_QUESTIONS[dificuldade]`, no mesmo formato (`subject`, `question`, `answer`). |
+
+As listas do back são uma cópia das do app, feita pelo seed (`src/seeders/data/games.json`). Enquanto o app não chamar a API, uma palavra ou pergunta nova precisa entrar nos dois lugares. As equações do Elfo Matemático continuam sendo sorteadas no app.
 
 ## Telas
 
@@ -46,12 +54,13 @@ A pilha fica em `app/(tabs)/jogos/_layout.tsx`, e a aba é registrada em `app/(t
 
 ## Partidas e pontos
 
-Vale para o Elfo Matemático e o Goblin Ortográfico (RN-313). O Mago da Ciência não tem partidas.
+Vale para os 3 jogos (RN-313). No Elfo e no Goblin, a partida tem 6 acertos; no Mago da Ciência, cada caça-palavras é uma partida, com 5 respostas.
 
-- O reducer de cada jogo só conta os acertos em `score`. Quem transforma isso em partida é o `useGameMatches(score)`: `match` é a partida atual, começando em 1; `matchProgress` são os acertos nela; e `pointsEarned`, os pontos ganhos desde o começo do jogo.
+- O reducer de cada jogo só conta os acertos em `score`. Quem transforma isso em partida é o `useGameMatches(score, itemsPerMatch)`: `match` é a partida atual, começando em 1; `matchProgress` são os acertos nela; e `pointsEarned`, os pontos ganhos desde o começo do jogo.
 - Ao completar uma partida, o hook chama `addCoins` do `useUser`. Uma ref guarda as partidas já pagas, para os pontos não serem dados duas vezes.
 - "Jogar" no fim de jogo zera `score` e, com ele, as partidas. Os pontos já ganhos ficam.
-- Para mudar a quantidade de acertos ou de pontos por partida, use `GAME_MATCH_CONFIG` em `constants/games.ts`.
+- Para mudar a quantidade de acertos ou de pontos por partida, use `GAME_MATCH_CONFIG` em `constants/games.ts`. No Mago da Ciência, a partida é o caça-palavras: a quantidade vem de `WORD_SEARCH_CONFIG.questionsPerPuzzle`.
+- O Mago da Ciência não guarda um `score` à parte: ele passa `completed × 5 + respostas achadas` ao `useGameMatches`. Ao achar a 5ª resposta, a partida sobe e a contagem volta para 0/5 enquanto o aviso ainda está na tela, como no 6º acerto dos outros jogos.
 
 ## Elfo Matemático
 
@@ -61,9 +70,11 @@ Vale para o Elfo Matemático e o Goblin Ortográfico (RN-313). O Mago da Ciênci
 |---------|-----------|
 | `utils/mathEquation.ts` | Sorteia a equação de cada nível e as 3 respostas. Sem React. |
 | `hooks/useMathGame.ts` | Regras da partida: vidas, contagem, resposta certa ou errada, próximo monstro. O `mathGameReducer` não tem nada de tela. |
-| `hooks/useMonsterWalk.ts` | Animação do monstro: caminhar, parar, retomar, aparecer e sumir. |
+| `hooks/useMonsterWalk.ts` | Animação do monstro: caminhar, parar, retomar, aparecer, pular quando é atingido e sumir. |
+| `hooks/useArrowShot.ts` | Voo da flecha, do arco do elfo até o monstro, a cada resposta. |
+| `hooks/useHop.ts` | O pulo (`hopAnimation`), usado pelo monstro atingido, e o `useHop`, que faz o elfo pular a cada vida perdida. |
 | `hooks/useAppActive.ts` | Avisa quando o app vai para segundo plano, para pausar. |
-| `components/organisms/MathGameStage.tsx` | Desenha o cenário, o elfo, o monstro e a equação. |
+| `components/organisms/MathGameStage.tsx` | Desenha o cenário, o elfo, o monstro, a equação e a flecha. |
 | `components/organisms/MathGameHud.tsx` | Desenha a barra do topo e as respostas. |
 
 ### Como uma partida anda
@@ -72,14 +83,26 @@ Cada monstro passa por estas fases (`MathGamePhase`):
 
 ```
               resposta certa (+1 monstro)
- walking  ──────────────────────────────>  leaving  ──terminou de sumir──>  walking (monstro novo)
-    │                                         ^                               ou over (sem vidas)
-    └─────────── alcançou o elfo (-1 vida) ───┘
+ walking  ──────────────────────────────>  defeated  ──flecha, pulo, sumiu──┐
+    │                                                                       v
+    ├── resposta errada, ainda com vidas: -1 vida, continua em walking   walking (monstro novo)
+    │                                                                    ou over (sem vidas)
+    ├── resposta errada, última vida (-1 vida) ──┐                          ^
+    └── alcançou o elfo (-1 vida) ───────────────┴──>  leaving  ──sumiu─────┘
 ```
 
-- **`walking`:** o monstro anda e as respostas valem. Resposta errada não muda a fase; ela só entra em `wrongOptions`.
-- **`leaving`:** o monstro está sumindo. As respostas e a chegada ao elfo são ignoradas. É isso que evita perder vida depois de acertar, quando os dois acontecem juntos.
+- **`walking`:** o monstro anda e as respostas valem. Resposta errada tira 1 vida e entra em `wrongOptions`, e o monstro continua andando; só a última vida muda a fase, para `leaving`.
+- **`defeated`:** a resposta foi certa. O monstro para, espera a flecha chegar (`arrowMs`), pula (`hopMs`) e some (`fadeMs`).
+- **`leaving`:** o monstro só some. Em `defeated` e `leaving`, as respostas e a chegada ao elfo são ignoradas. É isso que evita perder vida depois de acertar, quando os dois acontecem juntos.
 - **`over`:** sem vidas. A tela mostra o modal de fim de jogo.
+
+### Flecha e pulos
+
+O reducer não sabe nada de animação: ele só conta. `shotId` sobe a cada resposta aceita (certa ou errada) e `hurtId` sobe a cada vida perdida. A tela reage à mudança: `useArrowShot(shotId)` atira a flecha e `useHop(hurtId)` faz o elfo pular. O pulo do monstro não precisa de contador, porque faz parte da fase `defeated`.
+
+- **A regra vale no toque, não na animação:** a vida sai e a contagem sobe na hora do toque. A flecha só mostra o que já aconteceu.
+- **A flecha acompanha o monstro:** o voo é `flight × distância`, e a distância sai do mesmo `progress` da caminhada. Na resposta errada, o monstro continua andando e a ponta ainda chega nele.
+- **Contadores só sobem:** os hooks não reagem ao primeiro valor, e o `restart` mantém `shotId` e `hurtId`. Se voltassem a 0, a tela veria uma mudança e atiraria uma flecha ou faria o elfo pular ao recomeçar.
 
 Quem conversa com quem:
 
@@ -97,18 +120,18 @@ A **animação é quem decide** que o monstro chegou: não existe um segundo cro
 
 | Quero mudar | Onde |
 |-------------|------|
-| Vidas e tempo do monstro | `MATH_GAME_CONFIG` em `constants/games.ts` |
+| Vidas, tempo do monstro, voo da flecha e duração dos pulos | `MATH_GAME_CONFIG` em `constants/games.ts` |
 | Tipos de equação de um nível | `easy`, `medium` e `hard` em `utils/mathEquation.ts` (o `medium` monta a conta com `mediumTerm`, e o `hard` sorteia entre `firstDegree`, `power` e `root`), e o `hint` do nível em `MATH_DIFFICULTY_OPTIONS` |
 | Bases das potências e das raízes | `power` e `root` em `utils/mathEquation.ts` |
 | Distância das respostas erradas | `MAX_WRONG_DISTANCE` em `utils/mathEquation.ts` |
-| Tamanho e posição dos personagens e da equação | Constantes no topo de `MathGameStage.tsx` |
+| Tamanho e posição dos personagens, da equação e da flecha, e a altura dos pulos | Constantes no topo de `MathGameStage.tsx` |
 | Altura do chão | `groundRatio` em `ELF_GAME_SCENE`, de 0 (topo do arquivo) a 1 (base) |
 
 ### Cuidados
 
 - **Fonte pixel:** a Press Start 2P tem `×`, `÷`, `²`, `³` e `√`, mas não tem o sinal de menos `−` (U+2212) nem a raiz cúbica `∛` (U+221B). Por isso a subtração usa o hífen e a raiz cúbica é escrita `³√`.
 - **Equações longas:** a largura da caixa sai da quantidade de caracteres, porque a fonte pixel é monoespaçada. Acima de `EQUATION_MAX_WIDTH`, a fonte diminui, para a caixa não sair da tela quando o monstro chega perto do elfo.
-- **Imagens:** `elfoJogo.png` e `monstro.png` têm margem transparente. O recorte visível está em `constants/games.ts` (`content`); se o arquivo mudar, é preciso medir de novo.
+- **Imagens:** `elfoJogo.png` e `monstro.png` têm margem transparente. O recorte visível está em `constants/games.ts` (`content`); se o arquivo mudar, é preciso medir de novo. A `flechaJogo.png` não tem margem e aponta para a direita. A flecha que voa sai de cima da flecha desenhada no arco (`ARROW_START`, `ARROW_LENGTH` e `ARROW_HEIGHT`, medidas no `elfoJogo.png`).
 - **Direção:** o elfo olha para a direita e o monstro para a esquerda, nos próprios arquivos. Nada é espelhado no código.
 - **Chão:** o fundo é cortado como `cover`. A posição do chão é calculada em `groundBottom` (`MathGameStage.tsx`), para os personagens pisarem na grama em qualquer proporção de tela.
 
@@ -122,7 +145,8 @@ A **animação é quem decide** que o monstro chegou: não existe um segundo cro
 | `utils/spellingRounds.ts` | Embaralha as palavras e as opções de cada uma. Sem React. |
 | `hooks/useSpellingGame.ts` | Regras da partida: vidas, contagem e próxima palavra. O `spellingGameReducer` não tem nada de tela. |
 | `components/organisms/SpellingGameBoard.tsx` | Desenha a barra do topo, as opções e a palavra do meio. |
-| `components/templates/SpellingGameTemplate.tsx` | Desenha o cenário e o goblin, com o painel por cima. |
+| `components/templates/SpellingGameTemplate.tsx` | Desenha o cenário, o goblin e o significado da palavra ao lado da mesinha, com o painel por cima. |
+| `components/molecules/WordMeaningNote.tsx` | A nota pequena com o significado da palavra. |
 
 ### Como uma partida anda
 
@@ -145,12 +169,18 @@ Não há tempo correndo. Por isso, ao contrário do Elfo Matemático, este jogo 
 Basta acrescentar uma linha na lista do nível, em `constants/mockSpellingWords.ts`:
 
 ```ts
-{ correct: 'exibição', shown: 'essibissao', wrong: ['exibizão', 'ezibissão'] },
+{
+  correct: 'exibição',
+  shown: 'essibissao',
+  wrong: ['exibizão', 'ezibissão'],
+  meaning: 'Ato de mostrar algo ao público; apresentação.',
+},
 ```
 
-- `correct` é a escrita correta; `shown` aparece no meio da tela; `wrong` são as 2 opções erradas.
+- `correct` é a escrita correta; `shown` aparece no meio da tela; `wrong` são as 2 opções erradas; `meaning` é o significado, que aparece ao lado do goblin.
+- O significado é curto (até umas 10 palavras cabem bem na nota) e nunca contém a própria palavra, senão entrega a resposta.
 - As 4 formas precisam ser diferentes entre si, e a palavra fica em um nível só.
-- Nenhuma forma errada pode ser uma palavra que existe (ex.: "sessão" como erro de "seção"), porque o jogador estaria certo.
+- Nenhuma forma errada pode ser uma palavra que existe (ex.: "sessão" como erro de "seção"), porque o jogador estaria certo. A exceção é quando o significado deixa claro qual das duas se procura (ex.: "comprimento" como erro de "cumprimento", com o significado "saudação").
 - Escreva em minúsculas e confira se a palavra cabe no botão (até 14 letras cabem sem diminuir muito).
 
 ### Como ajustar
@@ -159,8 +189,9 @@ Basta acrescentar uma linha na lista do nível, em `constants/mockSpellingWords.
 |-------------|------|
 | Vidas e pausa depois de acertar | `SPELLING_GAME_CONFIG` em `constants/games.ts` |
 | Texto do que cai em cada nível | `SPELLING_DIFFICULTY_OPTIONS` em `constants/games.ts` |
-| Tamanho e posição do goblin | Constantes no topo de `SpellingGameTemplate.tsx` |
-| Tamanho da palavra e das opções | `WORD_SIZE` em `SpellingGameBoard.tsx` e `WORD_TEXT_SIZE` em `GameAnswerButton.tsx` |
+| Tamanho e posição do goblin e da nota do significado | Constantes no topo de `SpellingGameTemplate.tsx` |
+| Fonte da nota do significado | `TEXT_SIZE` em `WordMeaningNote.tsx` |
+| Tamanho da palavra errada, do "Qual é a Escrita Certa?" e das opções | `WORD_SIZE` e `PROMPT_SIZE` em `SpellingGameBoard.tsx` e `WORD_TEXT_SIZE` em `GameAnswerButton.tsx` |
 
 ### Cuidados
 
@@ -183,15 +214,15 @@ O jogo é um caça-palavras com perguntas de ciências da natureza (biologia e q
 | `components/organisms/WordSearchBoard.tsx` | Desenha a barra do topo, as perguntas e a grade. |
 | `components/molecules/WordSearchQuestionRow.tsx` | Uma pergunta, com a resposta depois de achada. |
 | `components/atoms/WordSearchCell.tsx` | Uma casa da grade. |
-| `components/templates/WordSearchTemplate.tsx` | Desenha o cenário e o mago, com o painel e o aviso por cima. |
+| `components/templates/WordSearchTemplate.tsx` | Desenha o cenário, com o painel e o aviso por cima. O mago só aparece na vitrine. |
 
 ### Como uma partida anda
 
 ```
-              achou a 3ª resposta (+1 completo)                    2,5 s
+              achou a 5ª resposta (+1 partida)                     2,5 s
  searching  ───────────────────────────────────>  completed  ─────────────>  searching (outro caça-palavras)
     │
-    ├── achou a 1ª ou a 2ª resposta: as casas entram em foundCells
+    ├── achou da 1ª à 4ª resposta: as casas entram em foundCells
     └── seleção errada: as casas entram em missCells e saem depois de 0,4 s
 ```
 
@@ -210,8 +241,7 @@ A grade usa o sistema de responder do React Native (`onResponderGrant`, `onRespo
 | Quero mudar | Onde |
 |-------------|------|
 | Tamanho da grade e direções de um nível | `WORD_SEARCH_LEVELS` em `constants/games.ts`, e o texto em `WORD_SEARCH_DIFFICULTY_OPTIONS` |
-| Quantidade de perguntas e pausas | `WORD_SEARCH_CONFIG` em `constants/games.ts` |
-| Tamanho e posição do mago | Constantes no topo de `WordSearchTemplate.tsx` |
+| Quantidade de perguntas (e de respostas por partida) e pausas | `WORD_SEARCH_CONFIG` em `constants/games.ts` |
 
 ### Como acrescentar perguntas
 
@@ -225,6 +255,7 @@ Basta acrescentar uma linha na lista do nível, em `constants/mockWordSearchQues
 - Ela precisa caber na grade do nível: até 8 letras no Fácil, 10 no Médio e 12 no Difícil. Se não couber, `buildPuzzle` dá erro.
 - Escreva a resposta com os acentos: a versão sem acentos da grade é gerada por `answerLetters`.
 - Uma resposta não pode repetir nem estar dentro de outra do mesmo nível, e a pergunta não pode conter a resposta.
+- As 5 respostas de um caça-palavras precisam caber juntas na grade. Com as listas atuais, até as 5 maiores de cada nível cabem; se entrarem respostas bem longas, confira (o `buildPuzzle` tenta 50 grades antes de dar erro).
 
 ### Cuidados
 
@@ -265,10 +296,13 @@ Com `npx expo start`, abra o app e confira.
 - [ ] No Fácil aparecem contas de mais, menos e vezes, como `3 × 4 = ?`.
 - [ ] No Médio aparecem contas com até 4 números, como `3 + 4 × 2 - 1 = ?`, inteiras em cima do monstro.
 - [ ] No Difícil aparecem também potências e raízes, como `5² = ?`, `2³ = ?`, `√49 = ?` e `³√27 = ?`.
-- [ ] Resposta errada fica vermelha e não tira vida.
-- [ ] Resposta certa faz o monstro sumir, soma 1 em "x/6 MONSTROS" e traz outra equação.
+- [ ] Toda resposta, certa ou errada, faz uma flecha voar do arco do elfo até o monstro.
+- [ ] Resposta errada fica vermelha, tira 1 vida, o elfo pula e o monstro continua andando; tocar nela de novo não tira outra vida.
+- [ ] Errar na última vida faz o monstro sumir e mostra "Fim de Jogo!".
+- [ ] Resposta certa para o monstro; a flecha o atinge, ele pula e some; soma 1 em "x/6 MONSTROS" e traz outra equação.
 - [ ] O 6º monstro troca o número da partida, volta a contagem para 0/6 e soma 1 ponto às moedas do TopBar, que aparecem ao sair do jogo.
-- [ ] Sem responder, o monstro alcança o elfo em cerca de 12 s e tira 1 vida.
+- [ ] Sem responder, o monstro alcança o elfo em cerca de 12 s, tira 1 vida e o elfo pula.
+- [ ] "Jogar" depois do fim de jogo não atira flecha nem faz o elfo pular.
 - [ ] Sem vidas, aparece "Fim de Jogo!"; "Jogar" recomeça no mesmo nível e "Sair" volta para a preparação.
 - [ ] "Sair" sem progresso sai direto; com progresso, pergunta, e o monstro para enquanto o aviso está aberto.
 - [ ] Mandar o app para segundo plano e voltar: o monstro continua de onde estava.
@@ -277,6 +311,8 @@ Com `npx expo start`, abra o app e confira.
 
 - [ ] Na preparação, cada nível muda o texto do que cai, e a partida só traz palavras daquele nível.
 - [ ] As palavras aparecem com os acentos visíveis, como em "exibição".
+- [ ] A caixa da palavra errada tem as laterais alinhadas às das opções, com o texto grande, e continua no meio da tela.
+- [ ] Ao lado da mesinha do goblin aparece o significado da palavra, em fonte pequena, sem a palavra escrita, e ele troca junto com a palavra.
 - [ ] Opção errada fica vermelha, tira 1 vida e a palavra continua; tocar nela de novo não tira outra vida.
 - [ ] Opção certa fica verde, soma 1 em "x/6 PALAVRAS" e vem outra palavra.
 - [ ] A 6ª palavra troca o número da partida, volta a contagem para 0/6 e soma 1 ponto às moedas do TopBar.
@@ -286,11 +322,14 @@ Com `npx expo start`, abra o app e confira.
 **Mago da Ciência**
 
 - [ ] Na preparação, cada nível muda o texto, e a grade tem 8, 10 ou 12 casas por lado.
+- [ ] O mago não aparece na partida, só o cenário.
 - [ ] Arrastar da primeira à última letra acha a resposta, também de trás para a frente e rápido, sem perder a última letra.
 - [ ] Tocar na primeira e na última letra também acha; tocar duas vezes na mesma casa desmarca.
 - [ ] Seleção errada fica vermelha por um instante e não conta.
 - [ ] Ao achar uma resposta, ela aparece abaixo da pergunta e a grade não sai do lugar.
-- [ ] Ao achar as 3, aparece o aviso, a contagem sobe e vem outro caça-palavras sozinho.
+- [ ] Cada caça-palavras tem 5 perguntas, e a barra do topo mostra "PARTIDA 1" e "0/5 RESPOSTAS".
+- [ ] Cada resposta achada soma 1 em "x/5 RESPOSTAS".
+- [ ] Ao achar as 5, aparece o aviso, o número da partida sobe, a contagem volta para 0/5, 1 ponto vai para as moedas e vem outro caça-palavras sozinho.
 - [ ] Arrastar na grade não rola nem volta a tela (no iOS, conferir perto da borda esquerda).
 - [ ] "Sair" sem progresso sai direto; com progresso, pergunta.
 

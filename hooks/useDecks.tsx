@@ -1,10 +1,19 @@
-import { createContext, ReactNode, useCallback, useContext, useMemo, useState } from 'react';
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 
 import { Deck, DeckCard, LinkedCard } from '@/constants/decks';
-import { getMockDeckCards } from '@/constants/mockDeckCards';
-import { MOCK_DECKS } from '@/constants/mockDecks';
 import type { Difficulty } from '@/constants/study';
-import { slugify } from '@/utils/normalizeSearch';
+import { useErrorNotice } from '@/hooks/useErrorNotice';
+import { useUser } from '@/hooks/useUser';
+import { apiGetAll, apiRequest } from '@/utils/api';
+import { ApiCard, ApiDeck, toApiDifficulty, toDeckCard } from '@/utils/apiTypes';
 
 /** Dados do cadastro de deck no momento de salvar */
 type NewDeck = {
@@ -14,35 +23,32 @@ type NewDeck = {
 };
 
 type DecksData = {
-  /** Decks criados nesta sessão (os mais novos primeiro) seguidos dos fictícios */
+  /** Decks do usuário, os mais novos primeiro */
   decks: Deck[];
-  /**
-   * Cards de um deck: os guardados em memória se o deck foi criado aqui ou recebeu cards novos;
-   * senão, os fictícios
-   */
+  /** Cards de um deck, na ordem dele */
   getDeckCards: (deck: Deck) => DeckCard[];
-  /** Cria o deck em memória com id local único e devolve o deck criado */
-  createDeck: (deck: NewDeck) => Deck;
+  /** Cria o deck com os cards no back e devolve o deck criado (null se falhou: o aviso aparece) */
+  createDeck: (deck: NewDeck) => Promise<Deck | null>;
   /**
-   * Adiciona um card no fim de um deck que já existe (fictício ou criado) e pede o toast de
-   * sucesso em Cards do Deck
+   * Adiciona um card no fim de um deck e pede o toast de sucesso em Cards do Deck. Devolve se
+   * salvou.
    */
-  addCardToDeck: (deckId: string, card: Omit<LinkedCard, 'id'>) => void;
+  addCardToDeck: (deckId: string, card: Omit<LinkedCard, 'id'>) => Promise<boolean>;
+  /** Troca a disciplina, o conteúdo, a frente e o verso de um card. Devolve se salvou. */
+  updateCard: (deckId: string, cardId: string, card: CardEdit) => Promise<boolean>;
   /**
-   * Troca a disciplina, o conteúdo, a frente e o verso de um card de qualquer deck (fictício ou
-   * criado), mantendo a posição e o id
+   * Exclui um card. Se era o último, o back também exclui o deck (não existe deck sem cards).
+   * Devolve { deckDeleted } ou null se falhou.
    */
-  updateCard: (deckId: string, cardId: string, card: CardEdit) => void;
+  deleteCard: (deckId: string, cardId: string) => Promise<{ deckDeleted: boolean } | null>;
   /**
-   * Exclui um card de qualquer deck. Se era o último, o deck também é excluído (não existe deck
-   * sem cards); nesse caso devolve true, para a tela voltar a Meus Decks.
+   * Guarda no card a dificuldade marcada numa revisão (vale a última marcação). Com a sessão, o
+   * back também guarda o histórico dela.
    */
-  deleteCard: (deckId: string, cardId: string) => boolean;
-  /** Guarda no card a dificuldade marcada numa revisão (vale a última marcação) */
-  saveCardDifficulty: (card: DeckCard, difficulty: Difficulty) => void;
+  saveCardDifficulty: (card: DeckCard, difficulty: Difficulty, sessionId?: string | null) => void;
   /**
    * Estudo por disciplina em andamento: deck temporário (nome "Disciplina - Conteúdo" e os cards
-   * sorteados), que não entra em `decks` nem é salvo. null: nenhum estudo configurado.
+   * sorteados), que não entra em `decks`. null: nenhum estudo configurado.
    */
   disciplineStudy: DisciplineStudy | null;
   /** Guarda o deck temporário que a revisão do estudo por disciplina vai mostrar */
@@ -56,151 +62,200 @@ type DecksData = {
 export type DisciplineStudy = {
   title: string;
   cards: DeckCard[];
+  /** Disciplina e conteúdo escolhidos: a sessão de estudo é registrada com eles no back */
+  disciplineId: string;
+  contentId?: string;
 };
 
 const DecksContext = createContext<DecksData | null>(null);
 
-/** Card de um deck a partir de um card do Novo Flashcard (o id é único dentro do deck) */
-function toDeckCard(deckId: string, cardKey: string, card: Omit<LinkedCard, 'id'>): DeckCard {
-  return {
-    id: `${deckId}-${cardKey}`,
-    deckId,
-    front: card.front,
-    back: card.back,
-    disciplineId: card.discipline.id,
-    contentId: card.content.id,
-  };
-}
-
 /** Valores do card que podem ser editados (os do formulário, já conferidos) */
 export type CardEdit = Omit<LinkedCard, 'id'>;
 
-/**
- * Lista de cards guardada de um deck ou, se ele ainda não tem lista em memória (deck fictício
- * sem alterações), os cards gerados para ele
- */
-function storedCards(cardsByDeck: Record<string, DeckCard[]>, deckId: string): DeckCard[] {
-  const mockDeck = MOCK_DECKS.find((deck) => deck.id === deckId);
-  return cardsByDeck[deckId] ?? (mockDeck ? getMockDeckCards(mockDeck) : []);
-}
+/** Corpo de um card para o back: o conteúdo (topicId) já diz a disciplina */
+const toApiCard = (card: CardEdit) => ({
+  topicId: card.content.id,
+  front: card.front,
+  back: card.back,
+});
+
+/** Lista vazia estável (deck sem cards carregados) */
+const NO_CARDS: DeckCard[] = [];
 
 type Props = {
   children: ReactNode;
 };
 
 /**
- * Fonte única dos decks e cards lidos por Meus Decks, Cards do Deck e a revisão: os fictícios
- * (constants/mock*) mais os criados no cadastro de deck e os cards adicionados depois, tudo em
- * memória. Envolve a pilha de Meus Decks (app/(tabs)/decks/_layout.tsx), que continua montada
- * enquanto o app está aberto.
+ * Fonte única dos decks e cards lidos por Meus Decks, Cards do Deck e a revisão: carrega do back
+ * os decks do usuário e os cards de cada um ao abrir a pilha de Meus Decks
+ * (app/(tabs)/decks/_layout.tsx), que continua montada enquanto o app está aberto. Criar, editar
+ * e excluir salvam no back e atualizam a lista com a resposta dele. As telas só aparecem depois
+ * da primeira carga, para não piscar "nenhum deck" ou "não encontrado".
  */
-// TODO: substituir pelos decks e cards do back e persistir os decks e cards criados, editados e
-// excluídos.
 export function DecksProvider({ children }: Props) {
-  const [createdDecks, setCreatedDecks] = useState<Deck[]>([]);
-  // Decks fictícios excluídos (ao excluir o último card deles)
-  const [deletedDeckIds, setDeletedDeckIds] = useState<string[]>([]);
-  // Lista completa de cards dos decks criados ou alterados, por id do deck. Cada lista só muda
-  // quando o deck recebe um card (referência estável para as telas)
+  const { token } = useUser();
+  const { showError } = useErrorNotice();
+  const [loaded, setLoaded] = useState(false);
+  const [deckRecords, setDeckRecords] = useState<Deck[]>([]);
   const [cardsByDeck, setCardsByDeck] = useState<Record<string, DeckCard[]>>({});
   const [cardAddedToastDeckId, setCardAddedToastDeckId] = useState<string | null>(null);
-  // TODO: registrar a sessão de estudo por disciplina no back.
   const [disciplineStudy, setDisciplineStudy] = useState<DisciplineStudy | null>(null);
 
-  // A contagem continua derivada da lista de cards quando o deck tem cards em memória
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    (async () => {
+      const decks = await apiGetAll<ApiDeck>('/decks', token);
+      const cards = await Promise.all(
+        decks.map((deck) => apiGetAll<ApiCard>(`/decks/${deck.id}/cards`, token)),
+      );
+      if (active) {
+        setDeckRecords(decks);
+        setCardsByDeck(
+          Object.fromEntries(decks.map((deck, index) => [deck.id, cards[index].map(toDeckCard)])),
+        );
+      }
+    })()
+      .catch((err) => {
+        if (active) showError(err);
+      })
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, showError]);
+
+  // A contagem sai da lista de cards carregada (fonte única)
   const decks = useMemo(
     () =>
-      [...createdDecks, ...MOCK_DECKS]
-        .filter((deck) => !deletedDeckIds.includes(deck.id))
-        .map((deck) => {
-          const cards = cardsByDeck[deck.id];
-          return cards && cards.length !== deck.cardsCount
-            ? { ...deck, cardsCount: cards.length }
-            : deck;
-        }),
-    [createdDecks, deletedDeckIds, cardsByDeck],
+      deckRecords.map((deck) => {
+        const cards = cardsByDeck[deck.id];
+        return cards && cards.length !== deck.cardsCount
+          ? { ...deck, cardsCount: cards.length }
+          : deck;
+      }),
+    [deckRecords, cardsByDeck],
   );
 
   const getDeckCards = useCallback(
-    (deck: Deck) => cardsByDeck[deck.id] ?? getMockDeckCards(deck),
+    (deck: Deck) => cardsByDeck[deck.id] ?? NO_CARDS,
     [cardsByDeck],
   );
 
-  const createDeck = useCallback(({ title, description, cards }: NewDeck) => {
-    const id = `deck-${slugify(title) || 'novo'}-${Date.now().toString(36)}`;
-    const deck: Deck = {
-      id,
-      title,
-      description,
-      // Derivada da lista: fonte única da contagem, como nos decks fictícios
-      cardsCount: cards.length,
-    };
-    setCreatedDecks((prev) => [deck, ...prev]);
-    setCardsByDeck((prev) => ({
-      ...prev,
-      // Mesmo formato dos ids fictícios (deck-posição)
-      [id]: cards.map((card, index) => toDeckCard(id, String(index + 1), card)),
-    }));
-    return deck;
-  }, []);
+  const createDeck = useCallback(
+    async ({ title, description, cards }: NewDeck) => {
+      try {
+        const deck = await apiRequest<ApiDeck>('/decks', {
+          method: 'POST',
+          body: { title, description, cards: cards.map(toApiCard) },
+          token,
+        });
+        const deckCards = await apiGetAll<ApiCard>(`/decks/${deck.id}/cards`, token);
+        setDeckRecords((prev) => [deck, ...prev]);
+        setCardsByDeck((prev) => ({ ...prev, [deck.id]: deckCards.map(toDeckCard) }));
+        return deck;
+      } catch (err) {
+        showError(err);
+        return null;
+      }
+    },
+    [token, showError],
+  );
 
-  const addCardToDeck = useCallback((deckId: string, card: Omit<LinkedCard, 'id'>) => {
-    setCardsByDeck((prev) => {
-      // Primeiro card novo de um deck fictício: parte dos cards gerados para ele
-      const current = storedCards(prev, deckId);
-      // A posição pode se repetir depois de uma exclusão: o id usa o instante da criação
-      const added = toDeckCard(deckId, `novo-${Date.now().toString(36)}`, card);
-      return { ...prev, [deckId]: [...current, added] };
-    });
-    setCardAddedToastDeckId(deckId);
-  }, []);
-
-  const updateCard = useCallback((deckId: string, cardId: string, card: CardEdit) => {
-    setCardsByDeck((prev) => ({
-      ...prev,
-      [deckId]: storedCards(prev, deckId).map((item) =>
-        item.id === cardId
-          ? {
-              ...item,
-              front: card.front,
-              back: card.back,
-              disciplineId: card.discipline.id,
-              contentId: card.content.id,
-            }
-          : item,
-      ),
-    }));
-  }, []);
-
-  const deleteCard = useCallback(
-    (deckId: string, cardId: string) => {
-      const remaining = storedCards(cardsByDeck, deckId).filter((card) => card.id !== cardId);
-      if (remaining.length > 0) {
-        setCardsByDeck((prev) => ({ ...prev, [deckId]: remaining }));
+  const addCardToDeck = useCallback(
+    async (deckId: string, card: Omit<LinkedCard, 'id'>) => {
+      try {
+        const created = await apiRequest<ApiCard>(`/decks/${deckId}/cards`, {
+          method: 'POST',
+          body: toApiCard(card),
+          token,
+        });
+        setCardsByDeck((prev) => ({
+          ...prev,
+          [deckId]: [...(prev[deckId] ?? []), toDeckCard(created)],
+        }));
+        setCardAddedToastDeckId(deckId);
+        return true;
+      } catch (err) {
+        showError(err);
         return false;
       }
-      // Era o último card: o deck sai de Meus Decks
-      setCreatedDecks((prev) => prev.filter((deck) => deck.id !== deckId));
-      setDeletedDeckIds((prev) => (prev.includes(deckId) ? prev : [...prev, deckId]));
-      setCardsByDeck((prev) => {
-        const next = { ...prev };
-        delete next[deckId];
-        return next;
-      });
-      return true;
     },
-    [cardsByDeck],
+    [token, showError],
   );
 
-  // TODO: salvar a dificuldade no back (hoje vale enquanto o app está aberto).
-  const saveCardDifficulty = useCallback((card: DeckCard, difficulty: Difficulty) => {
-    setCardsByDeck((prev) => ({
-      ...prev,
-      [card.deckId]: storedCards(prev, card.deckId).map((item) =>
-        item.id === card.id ? { ...item, difficulty } : item,
-      ),
-    }));
-  }, []);
+  const updateCard = useCallback(
+    async (deckId: string, cardId: string, card: CardEdit) => {
+      try {
+        const updated = toDeckCard(
+          await apiRequest<ApiCard>(`/decks/${deckId}/cards/${cardId}`, {
+            method: 'PATCH',
+            body: toApiCard(card),
+            token,
+          }),
+        );
+        setCardsByDeck((prev) => ({
+          ...prev,
+          [deckId]: (prev[deckId] ?? []).map((item) => (item.id === cardId ? updated : item)),
+        }));
+        return true;
+      } catch (err) {
+        showError(err);
+        return false;
+      }
+    },
+    [token, showError],
+  );
+
+  const deleteCard = useCallback(
+    async (deckId: string, cardId: string) => {
+      try {
+        const result = await apiRequest<{ deckDeleted: boolean }>(
+          `/decks/${deckId}/cards/${cardId}`,
+          { method: 'DELETE', token },
+        );
+        if (result.deckDeleted) {
+          // Era o último card: o deck sai de Meus Decks
+          setDeckRecords((prev) => prev.filter((deck) => deck.id !== deckId));
+          setCardsByDeck((prev) => {
+            const next = { ...prev };
+            delete next[deckId];
+            return next;
+          });
+        } else {
+          setCardsByDeck((prev) => ({
+            ...prev,
+            [deckId]: (prev[deckId] ?? []).filter((card) => card.id !== cardId),
+          }));
+        }
+        return result;
+      } catch (err) {
+        showError(err);
+        return null;
+      }
+    },
+    [token, showError],
+  );
+
+  const saveCardDifficulty = useCallback(
+    (card: DeckCard, difficulty: Difficulty, sessionId?: string | null) => {
+      setCardsByDeck((prev) => ({
+        ...prev,
+        [card.deckId]: (prev[card.deckId] ?? []).map((item) =>
+          item.id === card.id ? { ...item, difficulty } : item,
+        ),
+      }));
+      apiRequest(`/decks/${card.deckId}/cards/${card.id}/difficulty`, {
+        method: 'PUT',
+        body: { difficulty: toApiDifficulty(difficulty), ...(sessionId && { sessionId }) },
+        token,
+      }).catch(showError);
+    },
+    [token, showError],
+  );
 
   const hideCardAddedToast = useCallback(() => setCardAddedToastDeckId(null), []);
 
@@ -232,10 +287,10 @@ export function DecksProvider({ children }: Props) {
     ],
   );
 
-  return <DecksContext.Provider value={value}>{children}</DecksContext.Provider>;
+  return <DecksContext.Provider value={value}>{loaded ? children : null}</DecksContext.Provider>;
 }
 
-/** Decks e cards em memória. Só funciona dentro do DecksProvider. */
+/** Decks e cards do usuário. Só funciona dentro do DecksProvider. */
 export function useDecks(): DecksData {
   const context = useContext(DecksContext);
   if (!context) {

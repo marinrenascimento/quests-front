@@ -4,12 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GameStatusBar } from '@/components/molecules/GameStatusBar';
 import { WordSearchQuestionRow } from '@/components/molecules/WordSearchQuestionRow';
 import { WordSearchGrid } from '@/components/organisms/WordSearchGrid';
-import type { WordSearchContent } from '@/constants/games';
+import { WORD_SEARCH_CONFIG, type WordSearchContent } from '@/constants/games';
 import { Palette } from '@/constants/theme';
 import { useLayoutPadding } from '@/hooks/useLayoutPadding';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
 import type { useWordSearchGame } from '@/hooks/useWordSearchGame';
-import { formatCount } from '@/utils/formatCount';
 
 type Props = {
   content: WordSearchContent;
@@ -27,8 +26,8 @@ const QUESTIONS_PADDING_HORIZONTAL = 8;
 const QUESTIONS_PADDING_VERTICAL = 7;
 
 /**
- * Painel da partida do Mago da Ciência: no topo, "Sair" e a contagem (o jogo não tem vidas); depois as
- * 3 perguntas e a grade. Fica por cima do cenário e respeita a barra de status do aparelho. A grade
+ * Painel da partida do Mago da Ciência: no topo, "Sair", o número da partida e as respostas achadas
+ * nela (o jogo não tem vidas); depois as 5 perguntas e a grade. Fica por cima do cenário e respeita a barra de status do aparelho. A grade
  * usa toda a largura útil, com casas de tamanho inteiro.
  */
 export function WordSearchBoard({ content, game, onExit }: Props) {
@@ -37,6 +36,7 @@ export function WordSearchBoard({ content, game, onExit }: Props) {
   const insets = useSafeAreaInsets();
   const { puzzle } = game;
   const cellSize = Math.floor((layoutWidth - paddingHorizontal * 2) / puzzle.size);
+  const total = WORD_SEARCH_CONFIG.questionsPerPuzzle;
 
   return (
     <View
@@ -49,8 +49,13 @@ export function WordSearchBoard({ content, game, onExit }: Props) {
         exitLabel={content.exitLabel}
         exitIcon={content.exitIcon}
         onExit={onExit}
-        scoreText={formatCount(game.completed, content.scoreLabels)}
-        scoreAccessibilityLabel={content.scoreAccessibilityLabel(game.completed)}
+        match={{
+          label: content.matchLabel,
+          number: game.match,
+          accessibilityLabel: content.matchAccessibilityLabel(game.match),
+        }}
+        scoreText={content.progressLabel(game.matchProgress, total)}
+        scoreAccessibilityLabel={content.progressAccessibilityLabel(game.matchProgress, total)}
       />
       <View
         style={[
@@ -63,7 +68,7 @@ export function WordSearchBoard({ content, game, onExit }: Props) {
             paddingVertical: scale(QUESTIONS_PADDING_VERTICAL),
           },
         ]}>
-        {/* Sempre 3 perguntas: um .map simples basta */}
+        {/* Sempre 5 perguntas: um .map simples basta */}
         {puzzle.questions.map((item, index) => {
           const answer = game.foundLetters.includes(item.letters) ? item.answer : undefined;
           return (

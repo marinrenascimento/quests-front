@@ -8,13 +8,14 @@ import { BACK_LABEL } from '@/constants/helpContent';
 import { useDecks } from '@/hooks/useDecks';
 import { useFlashcardForm } from '@/hooks/useFlashcardForm';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 
 /** Editar Flashcard, aberto pela caneta em Cards do Deck ou pelo "Editar" do Visualizar Card */
 export default function EditDeckCardScreen() {
   const router = useRouter();
   const { deckId, cardId } = useLocalSearchParams<{ deckId: string; cardId: string }>();
   const { decks, getDeckCards, updateCard } = useDecks();
-  // TODO: substituir pelos dados do back.
+  const guard = useSubmitGuard();
   const deck = decks.find((item) => item.id === deckId);
   const card = deck ? getDeckCards(deck).find((item) => item.id === cardId) : undefined;
   const form = useFlashcardForm({
@@ -60,10 +61,11 @@ export default function EditDeckCardScreen() {
         onSave={() => {
           const values = form.submit();
           if (values && deck && card) {
-            // Cards do Deck e a revisão já leem o card alterado da mesma fonte
-            // TODO: salvar a edição do card no back.
-            updateCard(deck.id, card.id, values);
-            handleLeave();
+            // Salva no back; Cards do Deck e a revisão já leem o card alterado da mesma fonte.
+            // Com erro, o aviso aparece e os campos continuam como estavam.
+            guard(async () => {
+              if (await updateCard(deck.id, card.id, values)) handleLeave();
+            });
           }
         }}
         onCancel={requestLeave}

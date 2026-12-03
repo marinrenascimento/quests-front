@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
 import { StudySessionTemplate } from '@/components/templates/StudySessionTemplate';
@@ -9,20 +9,36 @@ import {
   END_CONFIRM_CONTENT,
   STUDY_CONTENT,
 } from '@/constants/study';
+import { useApiQuery } from '@/hooks/useApiQuery';
 import { useDecks } from '@/hooks/useDecks';
+import { useReviewSession } from '@/hooks/useReviewSession';
 import { useStudySession } from '@/hooks/useStudySession';
-import { buildReviewQueue } from '@/utils/reviewQueue';
+import { ApiCard, toDeckCard } from '@/utils/apiTypes';
+
+/** Fila da revisão vazia (deck inexistente) */
+const NO_CARDS: never[] = [];
 
 export default function StudyScreen() {
   const router = useRouter();
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
-  // TODO: substituir pelos dados do back.
-  const { decks, getDeckCards, saveCardDifficulty } = useDecks();
+  const { decks, saveCardDifficulty } = useDecks();
   const deck = decks.find((item) => item.id === deckId);
-  // Montada uma vez, ao abrir: o que for marcado agora só muda as próximas revisões
-  const [queue] = useState(() => (deck ? buildReviewQueue(getDeckCards(deck)) : []));
-  const session = useStudySession(queue, { onSaveDifficulty: saveCardDifficulty });
+  // Fila montada pelo back uma vez, ao abrir (RN-171): o que for marcado agora só muda as
+  // próximas revisões. Abrir a revisão conta como acesso recente (RN-117).
+  const review = useApiQuery<{ queue: ApiCard[] }>(deck ? `/decks/${deck.id}/review` : null);
+  const queue = useMemo(() => review.data?.queue.map(toDeckCard) ?? null, [review.data]);
   const [confirmVisible, setConfirmVisible] = useState(false);
+  // Sessão no back: horas de estudo e a moeda da revisão concluída (RN-096)
+  const [completed, setCompleted] = useState(false);
+  const reviewSession = useReviewSession(deck ? { deckId: deck.id } : null, completed);
+  const session = useStudySession(queue ?? NO_CARDS, {
+    onSaveDifficulty: (card, difficulty) =>
+      saveCardDifficulty(card, difficulty, reviewSession.sessionId),
+  });
+  // A revisão chegou ao fim ("Revisão Concluída!"): conclui a sessão
+  if (queue && queue.length > 0 && session.finished && !completed) {
+    setCompleted(true);
+  }
 
   const handleEnd = () => {
     // Volta para os cards do deck (que ficam por baixo na pilha); aberta sem histórico na pilha
@@ -33,6 +49,11 @@ export default function StudyScreen() {
       router.replace({ pathname: '/(tabs)/decks/[deckId]', params: { deckId } });
     }
   };
+
+  // Fila ainda carregando: nada na tela, para não mostrar o fim da revisão por engano
+  if (deck && !queue) {
+    return null;
+  }
 
   return (
     <>
@@ -57,6 +78,7 @@ export default function StudyScreen() {
         onConfirm={() => {
           setConfirmVisible(false);
           session.saveMark();
+          reviewSession.end();
           handleEnd();
         }}
         // Só fecha: o card, o lado e a dificuldade continuam como estavam

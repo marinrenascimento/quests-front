@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 
-import { SPELLING_GAME_CONFIG, type SpellingWord } from '@/constants/games';
+import { type GameDifficulty, SPELLING_GAME_CONFIG, type SpellingWord } from '@/constants/games';
 import { useGameMatches } from '@/hooks/useGameMatches';
 import { buildRounds, type SpellingRound } from '@/utils/spellingRounds';
 
@@ -30,9 +30,12 @@ type Action =
   | { type: 'next'; freshRounds: SpellingRound[] }
   | { type: 'restart'; freshRounds: SpellingRound[] };
 
+/** Rodada vazia, enquanto as palavras do nível ainda não chegaram do back */
+const EMPTY_ROUND: SpellingRound = { correct: '', shown: '', meaning: '', options: [] };
+
 /** Partida nova: todas as vidas e contagem zerada */
 export function initialSpellingState(rounds: SpellingRound[]): SpellingGameState {
-  const [round, ...queue] = rounds;
+  const [round = EMPTY_ROUND, ...queue] = rounds;
   return {
     lives: SPELLING_GAME_CONFIG.lives,
     score: 0,
@@ -77,14 +80,26 @@ export function spellingGameReducer(state: SpellingGameState, action: Action): S
 /**
  * Estado e regras do jogo Goblin Ortográfico. Não há tempo correndo: o jogo só anda quando o jogador
  * toca. Só os pontos das partidas completas ficam com o usuário (RN-313); o resto existe enquanto a
- * tela está aberta (RN-296).
+ * tela está aberta (RN-296). As palavras vêm do back: enquanto a lista está vazia, a partida
+ * espera, e começa de novo quando ela chega.
  */
-export function useSpellingGame(words: SpellingWord[]) {
+export function useSpellingGame(words: SpellingWord[], difficulty: GameDifficulty) {
   const [state, dispatch] = useReducer(spellingGameReducer, words, (list) =>
     initialSpellingState(buildRounds(list)),
   );
   const currentWord = state.round.correct;
-  const matches = useGameMatches(state.score);
+  const matches = useGameMatches(state.score, undefined, {
+    gameId: 'goblin-ortografico',
+    difficulty,
+  });
+
+  // A lista chegou (ou mudou): começa a partida com ela
+  const builtFor = useRef(words);
+  useEffect(() => {
+    if (builtFor.current === words) return;
+    builtFor.current = words;
+    dispatch({ type: 'restart', freshRounds: buildRounds(words) });
+  }, [words]);
 
   const selectOption = useCallback((value: string) => dispatch({ type: 'answer', value }), []);
   const restart = useCallback(

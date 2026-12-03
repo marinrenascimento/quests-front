@@ -19,6 +19,7 @@ import { LogBox } from 'react-native';
 import 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { ErrorNoticeProvider } from '@/hooks/useErrorNotice';
 import { UserProvider } from '@/hooks/useUser';
 
 SplashScreen.preventAutoHideAsync();
@@ -57,16 +58,19 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      {/* O usuário logado é lido nas abas e no Perfil, que abre por cima delas */}
-      <UserProvider>
-        <Stack>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="(auth)" options={{ headerShown: false }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="perfil" options={{ headerShown: false }} />
-          <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-        </Stack>
-      </UserProvider>
+      {/* Aviso dos erros das chamadas ao back, para o app inteiro */}
+      <ErrorNoticeProvider>
+        {/* O usuário logado é lido nas abas e no Perfil, que abre por cima delas */}
+        <UserProvider>
+          <Stack>
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen name="(auth)" options={{ headerShown: false }} />
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="perfil" options={{ headerShown: false }} />
+            <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
+          </Stack>
+        </UserProvider>
+      </ErrorNoticeProvider>
       <StatusBar style="auto" />
     </ThemeProvider>
   );

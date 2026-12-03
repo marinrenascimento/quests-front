@@ -25,7 +25,7 @@ const pairKey = (disciplineId: string, contentId: string) => `${disciplineId}|${
 /**
  * Campos de Configurar Deck por Disciplina em estado local, com o padrão de validação do Novo
  * Flashcard: os erros de obrigatório (disciplina e quantidade; o conteúdo é opcional) só
- * aparecem ao tocar em "Estudar Agora" e somem quando o campo é escolhido. As opções saem da fonte única de cards (decks fictícios + criados): só
+ * aparecem ao tocar em "Estudar Agora" e somem quando o campo é escolhido. As opções saem da fonte única de cards (os decks do usuário, carregados do back): só
  * aparecem disciplinas e conteúdos com pelo menos 1 card, e o conteúdo depende da disciplina
  * (lista só os dela e é limpo quando ela muda). Não há criação de disciplina nem de conteúdo.
  */
@@ -113,6 +113,8 @@ export function useDisciplineStudyForm({ requiredMessages, allContentsLabel }: O
         // TODO: confirmar o nome do estudo sem conteúdo escolhido (RN-173).
         title: content ? subjectLabel(discipline.name, content.name) : discipline.name,
         cards: shuffle(matching).slice(0, quantity),
+        disciplineId: discipline.id,
+        contentId: content?.id,
       };
     },
   };

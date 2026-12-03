@@ -7,10 +7,13 @@ import { generateEquation, type MathEquation } from '@/utils/mathEquation';
 /**
  * Em que momento o monstro atual está:
  * - 'walking': caminhando na direção do elfo; as respostas valem.
- * - 'leaving': foi derrotado ou alcançou o elfo e está sumindo; as respostas não valem.
+ * - 'defeated': foi atingido pela flecha da resposta certa; para, dá um pulo e some.
+ * - 'leaving': alcançou o elfo, ou a última vida acabou numa resposta errada; só some.
  * - 'over': acabaram as vidas e a partida terminou; não há monstro.
+ *
+ * Em 'defeated' e 'leaving', as respostas e a chegada ao elfo são ignoradas.
  */
-export type MathGamePhase = 'walking' | 'leaving' | 'over';
+export type MathGamePhase = 'walking' | 'defeated' | 'leaving' | 'over';
 
 export type MathGameState = {
   lives: number;
@@ -22,6 +25,10 @@ export type MathGameState = {
   /** Respostas erradas já tocadas neste monstro (ficam vermelhas e desabilitadas) */
   wrongOptions: number[];
   phase: MathGamePhase;
+  /** Muda a cada resposta aceita, certa ou errada: é o que faz a tela atirar uma flecha */
+  shotId: number;
+  /** Muda a cada vida perdida: é o que faz o elfo dar um pulo */
+  hurtId: number;
 };
 
 type Action =
@@ -39,6 +46,8 @@ export function initialMathGameState(equation: MathEquation): MathGameState {
     equation,
     wrongOptions: [],
     phase: 'walking',
+    shotId: 0,
+    hurtId: 0,
   };
 }
 
@@ -49,20 +58,31 @@ export function initialMathGameState(equation: MathEquation): MathGameState {
  */
 export function mathGameReducer(state: MathGameState, action: Action): MathGameState {
   switch (action.type) {
-    case 'answer':
+    case 'answer': {
       if (state.phase !== 'walking' || state.wrongOptions.includes(action.value)) {
         return state;
       }
-      return action.value === state.equation.answer
-        ? { ...state, score: state.score + 1, phase: 'leaving' }
-        : // Resposta errada não tira vida: só gasta o tempo do monstro (RN-281)
-          { ...state, wrongOptions: [...state.wrongOptions, action.value] };
+      const shotId = state.shotId + 1;
+      if (action.value === state.equation.answer) {
+        return { ...state, score: state.score + 1, phase: 'defeated', shotId };
+      }
+      // Resposta errada tira 1 vida e o monstro continua andando; sem vidas, ele some (RN-281)
+      const lives = state.lives - 1;
+      return {
+        ...state,
+        lives,
+        wrongOptions: [...state.wrongOptions, action.value],
+        phase: lives === 0 ? 'leaving' : 'walking',
+        shotId,
+        hurtId: state.hurtId + 1,
+      };
+    }
     case 'monsterReached':
       return state.phase === 'walking'
-        ? { ...state, lives: state.lives - 1, phase: 'leaving' }
+        ? { ...state, lives: state.lives - 1, phase: 'leaving', hurtId: state.hurtId + 1 }
         : state;
     case 'monsterGone':
-      if (state.phase !== 'leaving') {
+      if (state.phase !== 'defeated' && state.phase !== 'leaving') {
         return state;
       }
       return state.lives === 0
@@ -75,7 +95,14 @@ export function mathGameReducer(state: MathGameState, action: Action): MathGameS
             phase: 'walking',
           };
     case 'restart':
-      return { ...initialMathGameState(action.nextEquation), monsterId: state.monsterId + 1 };
+      // Os contadores da tela continuam subindo: se voltassem a 0, a tela veria uma mudança e
+      // atiraria uma flecha ou faria o elfo pular
+      return {
+        ...initialMathGameState(action.nextEquation),
+        monsterId: state.monsterId + 1,
+        shotId: state.shotId,
+        hurtId: state.hurtId,
+      };
   }
 }
 
@@ -89,7 +116,7 @@ export function useMathGame(difficulty: GameDifficulty) {
     initialMathGameState(generateEquation(level)),
   );
   const currentText = state.equation.text;
-  const matches = useGameMatches(state.score);
+  const matches = useGameMatches(state.score, undefined, { gameId: 'elfo-matematico', difficulty });
 
   const selectAnswer = useCallback((value: number) => dispatch({ type: 'answer', value }), []);
   const monsterReached = useCallback(() => dispatch({ type: 'monsterReached' }), []);

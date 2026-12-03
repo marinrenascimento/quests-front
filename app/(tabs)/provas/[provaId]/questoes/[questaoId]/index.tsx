@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
 import { QuestionViewTemplate } from '@/components/templates/QuestionViewTemplate';
@@ -25,8 +25,7 @@ import { shortName } from '@/utils/cardName';
 export default function ViewExamQuestionScreen() {
   const router = useRouter();
   const { provaId, questaoId } = useLocalSearchParams<{ provaId: string; questaoId: string }>();
-  // TODO: substituir pelos dados do back.
-  const { getExam, getExamQuestions, deleteQuestion } = useExams();
+  const { getExam, getExamQuestions, deleteQuestion, loadQuestionDetails } = useExams();
   const { disciplineNames, contentNames } = useSubjectNames();
   const exam = getExam(provaId);
   const questions = exam ? getExamQuestions(exam.id) : [];
@@ -37,6 +36,19 @@ export default function ViewExamQuestionScreen() {
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [lastQuestionWarning, setLastQuestionWarning] = useState(false);
   const hideLastQuestionWarning = useCallback(() => setLastQuestionWarning(false), []);
+  // As questões de vestibular chegam só com o resumo: o enunciado e as alternativas vêm ao abrir
+  const examId = exam?.id;
+  const [detailsReady, setDetailsReady] = useState(false);
+  useEffect(() => {
+    if (!examId) return;
+    let active = true;
+    loadQuestionDetails(examId, questaoId).finally(() => {
+      if (active) setDetailsReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [examId, questaoId, loadQuestionDetails]);
 
   const handleBack = () => {
     // Volta para as questões da prova (que ficam por baixo na pilha); aberta sem histórico
@@ -58,6 +70,11 @@ export default function ViewExamQuestionScreen() {
   };
 
   const stars = question ? questionStars(question.difficulty) : 0;
+
+  // Enunciado e alternativas ainda chegando: nada na tela por um instante
+  if (found && !detailsReady) {
+    return null;
+  }
 
   return (
     <>
@@ -140,10 +157,14 @@ export default function ViewExamQuestionScreen() {
           // Fecha antes de navegar, para o modal não aparecer durante a troca de tela
           setDeleteVisible(false);
           if (exam && found) {
-            // TODO: excluir a questão no back.
-            setRemovedQuestion(found);
-            deleteQuestion(exam.id, found.id);
-            handleBack();
+            // Exclui no back; com erro, o aviso aparece e a questão continua na tela
+            const removed = found;
+            deleteQuestion(exam.id, removed.id).then((deleted) => {
+              if (deleted) {
+                setRemovedQuestion(removed);
+                handleBack();
+              }
+            });
           }
         }}
         // Só fecha: a questão continua na prova

@@ -202,6 +202,23 @@ export const BACKGROUNDS: ProfileImageOption[] = [
   },
 ];
 
+/** Nível do primeiro fundo (RN-100): os avatares vão do 0 ao 13 */
+const FIRST_BACKGROUND_LEVEL = 14;
+
+/**
+ * Nível que libera cada avatar e cada fundo, pela posição na lista: avatares do 0 ao 13 (RN-094),
+ * fundos do 14 ao 20 (RN-100). É a mesma regra do seed do back, que recusa os acima do nível.
+ */
+const REQUIRED_LEVEL: ReadonlyMap<string, number> = new Map([
+  ...[...BASIC_AVATARS, ...UPGRADED_AVATARS].map((option, index) => [option.id, index] as const),
+  ...BACKGROUNDS.map((option, index) => [option.id, FIRST_BACKGROUND_LEVEL + index] as const),
+]);
+
+/** O nível ainda não liberou esse avatar ou fundo (RN-335) */
+export function isProfileImageLocked(id: string, level: number) {
+  return (REQUIRED_LEVEL.get(id) ?? 0) > level;
+}
+
 /** Textos da tela Perfil (os títulos são exibidos em caixa alta pelos componentes) */
 export const PROFILE_CONTENT = {
   title: 'Meu Perfil',

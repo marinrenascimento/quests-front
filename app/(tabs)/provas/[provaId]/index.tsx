@@ -178,7 +178,7 @@ export default function ExamQuestionsScreen() {
         onConfirm={() => {
           setDeleteVisible(false);
           if (exam && questionToDelete) {
-            // TODO: excluir a questão no back.
+            // Exclui no back; com erro, o aviso aparece e a questão continua na prova
             deleteQuestion(exam.id, questionToDelete.id);
           }
         }}

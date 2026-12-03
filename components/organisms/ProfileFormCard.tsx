@@ -5,10 +5,19 @@ import { FormField } from '@/components/molecules/FormField';
 import { InfoCard } from '@/components/molecules/InfoCard';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
 
-/** Um campo do formulário: rótulo, valor, erro e as opções do teclado */
+/**
+ * Um campo do formulário: rótulo, valor, erro e as opções do teclado. `autoComplete` diz ao
+ * navegador e ao celular o que preencher sozinho (nos campos de senha do Perfil, nada: RN-340)
+ */
 export type ProfileFormField = Pick<
   TextInputProps,
-  'value' | 'placeholder' | 'onChangeText' | 'secureTextEntry' | 'keyboardType' | 'autoCapitalize'
+  | 'value'
+  | 'placeholder'
+  | 'onChangeText'
+  | 'secureTextEntry'
+  | 'keyboardType'
+  | 'autoCapitalize'
+  | 'autoComplete'
 > & {
   label: string;
   error?: string;

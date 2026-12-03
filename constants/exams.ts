@@ -32,9 +32,6 @@ export type Exam = {
   contentIds: string[];
 };
 
-/** Dados guardados de uma prova (o resto sai das questões) */
-export type ExamRecord = Pick<Exam, 'id' | 'title' | 'origin' | 'entranceExam'>;
-
 /**
  * Dificuldade de uma questão, definida na própria questão. Não é a dificuldade que o usuário
  * marca na revisão de um deck (Difficulty, em constants/study.ts, com 4 níveis).

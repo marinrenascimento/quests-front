@@ -1,17 +1,19 @@
-import { useCallback, useEffect, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 
 import {
+  type GameDifficulty,
   WORD_SEARCH_CONFIG,
   type WordSearchLevel,
   type WordSearchQuestion,
 } from '@/constants/games';
+import { useGameMatches } from '@/hooks/useGameMatches';
 import { shuffle } from '@/utils/shuffle';
 import { buildPuzzle, takeQuestions, type WordSearchPuzzle } from '@/utils/wordSearch';
 
 /**
  * Em que momento o caça-palavras está:
  * - 'searching': o jogador está procurando; as seleções valem.
- * - 'completed': achou as 3 respostas; o aviso fica na tela e depois vem o próximo.
+ * - 'completed': achou as 5 respostas; o aviso fica na tela e depois vem o próximo.
  */
 export type WordSearchPhase = 'searching' | 'completed';
 
@@ -27,7 +29,7 @@ export type WordSearchState = {
   foundCells: number[];
   /** Casas da última seleção errada (ficam vermelhas por um instante) */
   missCells: number[];
-  /** Caça-palavras completos nesta partida */
+  /** Caça-palavras completos desde o começo do jogo: cada um é uma partida (RN-313) */
   completed: number;
   phase: WordSearchPhase;
 };
@@ -35,7 +37,19 @@ export type WordSearchState = {
 type Action =
   | { type: 'select'; cells: number[] }
   | { type: 'clearMiss' }
-  | { type: 'next'; puzzle: WordSearchPuzzle; queue: WordSearchQuestion[] };
+  | { type: 'next'; puzzle: WordSearchPuzzle; queue: WordSearchQuestion[] }
+  /** Lista de perguntas nova (chegou do back): começa do zero */
+  | { type: 'reset'; puzzle: WordSearchPuzzle; queue: WordSearchQuestion[] };
+
+/** Primeiro caça-palavras de uma lista de perguntas, e a fila das próximas */
+function firstPuzzle(bank: WordSearchQuestion[], level: WordSearchLevel) {
+  const { questions, queue } = takeQuestions(
+    shuffle(bank),
+    bank,
+    WORD_SEARCH_CONFIG.questionsPerPuzzle,
+  );
+  return { puzzle: buildPuzzle(questions, level), queue };
+}
 
 /** Partida nova */
 export function initialWordSearchState(
@@ -87,6 +101,8 @@ export function wordSearchReducer(state: WordSearchState, action: Action): WordS
         phase: isComplete ? 'completed' : 'searching',
       };
     }
+    case 'reset':
+      return initialWordSearchState(action.puzzle, action.queue);
     case 'clearMiss':
       return state.missCells.length > 0 ? { ...state, missCells: [] } : state;
     case 'next':
@@ -101,20 +117,37 @@ export function wordSearchReducer(state: WordSearchState, action: Action): WordS
 }
 
 /**
- * Estado e regras de uma partida do Mago da Ciência. Não há vidas nem tempo: ela só termina quando o
- * jogador sai. Ao achar as 3 respostas, vem o próximo caça-palavras sozinho. Nada é salvo: a partida
- * existe só enquanto a tela está aberta (RN-308).
+ * Estado e regras do jogo Mago da Ciência. Não há vidas nem tempo: o jogo só termina quando o jogador
+ * sai. Cada caça-palavras é uma partida: ao achar as 5 respostas, o jogador ganha 1 ponto e vem o
+ * próximo sozinho. Só os pontos ficam com o usuário (RN-313); o resto existe enquanto a tela está
+ * aberta (RN-308). As perguntas vêm do back: enquanto a lista está vazia, o jogo espera, e
+ * começa de novo quando ela chega.
  */
-export function useWordSearchGame(bank: WordSearchQuestion[], level: WordSearchLevel) {
+export function useWordSearchGame(
+  bank: WordSearchQuestion[],
+  level: WordSearchLevel,
+  difficulty: GameDifficulty,
+) {
   const [state, dispatch] = useReducer(wordSearchReducer, null, () => {
-    const { questions, queue } = takeQuestions(
-      shuffle(bank),
-      bank,
-      WORD_SEARCH_CONFIG.questionsPerPuzzle,
-    );
-    return initialWordSearchState(buildPuzzle(questions, level), queue);
+    const { puzzle, queue } = firstPuzzle(bank, level);
+    return initialWordSearchState(puzzle, queue);
   });
   const { phase, queue, missCells } = state;
+  // Respostas achadas desde o começo: a cada caça-palavras completo, fecha uma partida
+  const matches = useGameMatches(
+    state.completed * WORD_SEARCH_CONFIG.questionsPerPuzzle + state.foundLetters.length,
+    WORD_SEARCH_CONFIG.questionsPerPuzzle,
+    { gameId: 'mago-da-ciencia', difficulty },
+  );
+
+  // A lista chegou (ou mudou): começa de novo com ela
+  const builtFor = useRef(bank);
+  useEffect(() => {
+    if (builtFor.current === bank) return;
+    builtFor.current = bank;
+    const { puzzle, queue: nextQueue } = firstPuzzle(bank, level);
+    dispatch({ type: 'reset', puzzle, queue: nextQueue });
+  }, [bank, level]);
 
   const selectCells = useCallback((cells: number[]) => dispatch({ type: 'select', cells }), []);
 
@@ -144,6 +177,7 @@ export function useWordSearchGame(bank: WordSearchQuestion[], level: WordSearchL
 
   return {
     ...state,
+    ...matches,
     /** Algo seria perdido ao sair: resposta achada ou caça-palavras completo (RN-307) */
     hasProgress: state.completed > 0 || state.foundLetters.length > 0,
     selectCells,

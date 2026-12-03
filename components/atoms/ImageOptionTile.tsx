@@ -1,6 +1,6 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import type { IconName } from '@/constants/helpContent';
 import { Palette } from '@/constants/theme';
@@ -18,6 +18,8 @@ type Props = {
   /** Fração do quadrado ocupada pela imagem (padrão: 1, a imagem preenche o quadrado) */
   imageFill?: number;
   selected: boolean;
+  /** Ainda não liberado: a imagem fica em cinza e o quadrado não responde ao toque */
+  locked?: boolean;
   /** Marca do quadrado escolhido */
   selectedIcon: IconName;
   onPress: () => void;
@@ -41,6 +43,7 @@ export function ImageOptionTile({
   size,
   imageFill = 1,
   selected,
+  locked = false,
   selectedIcon,
   onPress,
 }: Props) {
@@ -54,7 +57,8 @@ export function ImageOptionTile({
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled: locked }}
+      disabled={locked}
       onPress={onPress}
       style={({ pressed }) => [
         styles.tile,
@@ -68,8 +72,17 @@ export function ImageOptionTile({
         pressed && styles.pressed,
       ]}>
       {image && layout ? (
-        <View style={[styles.crop, { width: layout.width, height }]}>
+        <View style={[styles.crop, { width: layout.width, height }, locked && styles.locked]}>
           <Image source={image.source} contentFit="contain" style={layout.image} />
+          {/* O iOS não tem o filtro de cinza: uma cópia cinza da imagem cobre as cores */}
+          {locked && Platform.OS === 'ios' ? (
+            <Image
+              source={image.source}
+              contentFit="contain"
+              tintColor={Palette.locked}
+              style={[layout.image, styles.lockedCover]}
+            />
+          ) : null}
         </View>
       ) : icon ? (
         <MaterialCommunityIcons name={icon} size={scale(ICON_SIZE)} color={Palette.forest} />
@@ -100,6 +113,14 @@ const styles = StyleSheet.create({
   },
   crop: {
     overflow: 'hidden',
+  },
+  // Android e web: a imagem em tons de cinza, um pouco apagada
+  locked: {
+    filter: 'grayscale(1)',
+    opacity: 0.6,
+  },
+  lockedCover: {
+    opacity: 0.85,
   },
   // Fundo branco atrás da marca, para ela aparecer sobre qualquer imagem
   badge: {

@@ -131,12 +131,17 @@ export function useQuestionForm({ requiredMessages, initialValues }: Options) {
         alternatives.some((item) => item.text.trim() !== ''),
     selectDiscipline,
     selectContent,
-    // TODO: criar a disciplina e o conteúdo no back (hoje só no estado em memória).
-    createDiscipline: (name: string) => selectDiscipline(addDiscipline(name).id),
+    // Criada no catálogo do back; com erro, o aviso aparece e nada é selecionado
+    createDiscipline: async (name: string) => {
+      const discipline = await addDiscipline(name);
+      if (discipline) selectDiscipline(discipline.id);
+    },
     /** Vincula o conteúdo novo à disciplina escolhida (sem disciplina, não faz nada) */
     createContent: (name: string) => {
       if (disciplineId) {
-        selectContent(addContent(disciplineId, name).id);
+        addContent(disciplineId, name).then((content) => {
+          if (content) selectContent(content.id);
+        });
       }
     },
     setTitle: (text: string) => {

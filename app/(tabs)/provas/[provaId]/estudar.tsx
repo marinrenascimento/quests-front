@@ -18,8 +18,10 @@ import {
   SUBMIT_EXAM_CONFIRM_CONTENT,
 } from '@/constants/exams';
 import { BACK_LABEL } from '@/constants/helpContent';
+import { useExamAttempt } from '@/hooks/useExamAttempt';
 import { useExams } from '@/hooks/useExams';
 import { useExamSession } from '@/hooks/useExamSession';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { useSubjectNames } from '@/hooks/useSubjects';
 import { useTopBarNavigation } from '@/hooks/useTopBarNavigation';
 import { answeredProgressSuffix, answeredSummary } from '@/utils/examProgress';
@@ -40,11 +42,13 @@ type ConfirmKind = 'exit' | 'submit';
 export default function ExamSessionScreen() {
   const router = useRouter();
   const { provaId } = useLocalSearchParams<{ provaId: string }>();
-  // TODO: substituir pela prova e pelas questões vindas do back.
-  const { getExam, getExamQuestions } = useExams();
+  const { getExam } = useExams();
   const exam = getExam(provaId);
-  const questions = exam ? getExamQuestions(exam.id) : NO_QUESTIONS;
+  // Realização no back: as questões chegam sem o gabarito; entregar corrige e dá as moedas
+  const attempt = useExamAttempt(provaId, exam !== undefined);
+  const questions = attempt.questions ?? NO_QUESTIONS;
   const session = useExamSession(questions);
+  const guard = useSubmitGuard();
   const { disciplineNames, contentNames } = useSubjectNames();
   // "Disciplina · Conteúdo" de cada card, pelos nomes do catálogo
   const cardContent = useMemo(
@@ -121,9 +125,11 @@ export default function ExamSessionScreen() {
     // Fecha antes de navegar, para o modal não aparecer durante a troca de tela
     closeConfirm();
     if (confirmKind === 'submit') {
-      // TODO: enviar as respostas ao back (RN-152).
+      // Entrega no back (RN-152). Com erro, o aviso aparece e a prova continua como estava.
       // TODO: abrir a tela de resultado/correção quando o mockup existir (RN-152).
-      leave();
+      guard(async () => {
+        if (await attempt.submit(session.answers)) leave();
+      });
     } else if (tab) {
       goToTopBarDestination(tab);
     } else {
@@ -177,6 +183,11 @@ export default function ExamSessionScreen() {
         backLabel={BACK_LABEL}
       />
     );
+  }
+
+  // Realização ainda sendo criada no back: nada na tela por um instante
+  if (!attempt.questions) {
+    return null;
   }
 
   const answeredLabel = formatThousands(session.answeredCount);

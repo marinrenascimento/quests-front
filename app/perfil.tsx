@@ -11,8 +11,10 @@ import {
   LOGOUT_CONFIRM_CONTENT,
   PROFILE_CONTENT,
 } from '@/constants/profile';
+import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
 import { useProfileForm } from '@/hooks/useProfileForm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { useUser } from '@/hooks/useUser';
 
 /** Modal aberto na tela */
@@ -26,6 +28,8 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = useUser();
   const form = useProfileForm();
+  const { showError } = useErrorNotice();
+  const guard = useSubmitGuard();
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const hideToast = useCallback(() => setToastMessage(null), []);
@@ -55,16 +59,20 @@ export default function ProfileScreen() {
       <ProfileTemplate
         content={PROFILE_CONTENT}
         form={form}
-        onSaveAccount={() => {
-          if (form.saveAccount()) {
-            setToastMessage(PROFILE_CONTENT.accountSavedToast);
-          }
-        }}
-        onSavePassword={() => {
-          if (form.savePassword()) {
-            setToastMessage(PROFILE_CONTENT.passwordSavedToast);
-          }
-        }}
+        onSaveAccount={() =>
+          guard(async () => {
+            if (await form.saveAccount()) {
+              setToastMessage(PROFILE_CONTENT.accountSavedToast);
+            }
+          })
+        }
+        onSavePassword={() =>
+          guard(async () => {
+            if (await form.savePassword()) {
+              setToastMessage(PROFILE_CONTENT.passwordSavedToast);
+            }
+          })
+        }
         onExportData={() => setConfirm('export')}
         onDeleteAccount={() => setConfirm('delete')}
         onLogout={() => setConfirm('logout')}
@@ -95,8 +103,11 @@ export default function ProfileScreen() {
         cancelLabel={EXPORT_DATA_CONFIRM_CONTENT.cancelLabel}
         onConfirm={() => {
           closeConfirm();
-          // TODO: pedir a exportação ao back, que envia o arquivo por e-mail.
-          setToastMessage(PROFILE_CONTENT.exportToast);
+          // O back envia o arquivo por e-mail. Enquanto ele não oferece (501), o aviso explica.
+          user
+            .requestDataExport()
+            .then(() => setToastMessage(PROFILE_CONTENT.exportToast))
+            .catch(showError);
         }}
         onCancel={closeConfirm}
       />
@@ -113,15 +124,16 @@ export default function ProfileScreen() {
         }}
         confirmLabel={DELETE_ACCOUNT_CONFIRM_CONTENT.confirmLabel}
         cancelLabel={DELETE_ACCOUNT_CONFIRM_CONTENT.cancelLabel}
-        onConfirm={() => {
-          if (!form.checkDeletePassword()) {
-            return;
-          }
-          closeConfirm();
-          // TODO: excluir a conta no back. Por enquanto, só volta para o login.
-          user.reset();
-          goToLogin();
-        }}
+        onConfirm={() =>
+          guard(async () => {
+            // Exclui no back, que confere a senha; senha errada aparece abaixo do campo
+            if (!(await form.deleteAccount())) {
+              return;
+            }
+            closeConfirm();
+            goToLogin();
+          })
+        }
         onCancel={() => {
           closeConfirm();
           form.clearDeletePassword();
@@ -134,7 +146,8 @@ export default function ProfileScreen() {
         cancelLabel={LOGOUT_CONFIRM_CONTENT.cancelLabel}
         onConfirm={() => {
           closeConfirm();
-          // TODO: apagar o token salvo no aparelho (RN-002).
+          // Apaga o token guardado: o próximo acesso pede login de novo (RN-002)
+          user.signOut();
           goToLogin();
         }}
         onCancel={closeConfirm}

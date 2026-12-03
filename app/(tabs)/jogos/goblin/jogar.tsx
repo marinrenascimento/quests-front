@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
 import { SpellingGameTemplate } from '@/components/templates/SpellingGameTemplate';
@@ -10,11 +10,15 @@ import {
   GOBLIN_GAME_SCENE,
   isGameDifficulty,
   SPELLING_GAME_CONTENT,
+  type SpellingWord,
 } from '@/constants/games';
-import { MOCK_SPELLING_WORDS } from '@/constants/mockSpellingWords';
+import { useApiQuery } from '@/hooks/useApiQuery';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
 import { useSpellingGame } from '@/hooks/useSpellingGame';
 import { formatCount } from '@/utils/formatCount';
+
+/** Lista vazia estável, enquanto as palavras não chegam */
+const NO_WORDS: SpellingWord[] = [];
 
 /** Partida do Goblin Ortográfico, aberta pelo "Jogar" da preparação (regras: RN-291 a RN-301) */
 export default function SpellingGameScreen() {
@@ -22,7 +26,12 @@ export default function SpellingGameScreen() {
   const { dificuldade } = useLocalSearchParams<{ dificuldade?: string }>();
   // Aberta sem nível válido (ex.: link direto): joga no nível padrão
   const difficulty = isGameDifficulty(dificuldade) ? dificuldade : DEFAULT_GAME_DIFFICULTY;
-  const game = useSpellingGame(MOCK_SPELLING_WORDS[difficulty]);
+  // Palavras do nível, guardadas no back (RN-298)
+  const content = useApiQuery<{ items: SpellingWord[] }>(
+    `/games/spelling/words?difficulty=${difficulty}`,
+  );
+  const words = useMemo(() => content.data?.items ?? NO_WORDS, [content.data]);
+  const game = useSpellingGame(words, difficulty);
   const [exitVisible, setExitVisible] = useState(false);
   // Saindo da tela: esconde o modal do fim de jogo antes de navegar
   const [closing, setClosing] = useState(false);
@@ -41,6 +50,11 @@ export default function SpellingGameScreen() {
       router.replace('/(tabs)/jogos/goblin');
     }
   };
+
+  // Palavras ainda chegando: nada na tela por um instante
+  if (!content.data) {
+    return null;
+  }
 
   return (
     <>

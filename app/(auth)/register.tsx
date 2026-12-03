@@ -5,6 +5,7 @@ import { AuthLayout } from '@/components/organisms/AuthLayout';
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
 import { RegisterForm } from '@/components/organisms/RegisterForm';
 import { SUPPORT_CONTENT } from '@/constants/helpContent';
+import { useRegister } from '@/hooks/useRegister';
 import { useSupportModal } from '@/hooks/useSupportModal';
 
 export default function RegisterScreen() {
@@ -18,17 +19,26 @@ export default function RegisterScreen() {
     }
   }
 
+  // Conta criada no back (tabela users): volta para o login (RN-007)
+  const { register, fieldErrors, generalError, clearGeneralError } = useRegister(goToLogin);
+
   return (
     <AuthLayout header={<AuthHeader heightRatio={0.4} />}>
       <RegisterForm
-        onSubmit={() => {
-          // TODO: integrar com o back (criar a conta). Por enquanto, volta para o login.
-          goToLogin();
-        }}
+        onSubmit={register}
+        serverErrors={fieldErrors}
         onLoginPress={goToLogin}
         onForgotPasswordPress={support.open}
       />
       <ConfirmModal {...support.modalProps} />
+      <ConfirmModal
+        visible={generalError !== null}
+        title="Não Foi Possível Criar a Conta"
+        description={generalError ?? undefined}
+        confirmLabel="Entendi"
+        onConfirm={clearGeneralError}
+        onCancel={clearGeneralError}
+      />
     </AuthLayout>
   );
 }

@@ -10,6 +10,7 @@ import {
   END_CONFIRM_CONTENT,
 } from '@/constants/study';
 import { useDecks } from '@/hooks/useDecks';
+import { useReviewSession } from '@/hooks/useReviewSession';
 import { useStudySession } from '@/hooks/useStudySession';
 
 /**
@@ -20,11 +21,24 @@ import { useStudySession } from '@/hooks/useStudySession';
 export default function DisciplineStudyScreen() {
   const router = useRouter();
   const { disciplineStudy, saveCardDifficulty } = useDecks();
+  // Sessão no back com a disciplina e o conteúdo: horas de estudo e a moeda do estudo concluído
+  const [completed, setCompleted] = useState(false);
+  const reviewSession = useReviewSession(
+    disciplineStudy
+      ? { subjectId: disciplineStudy.disciplineId, topicId: disciplineStudy.contentId }
+      : null,
+    completed,
+  );
   // Sem repetições por dificuldade (só na revisão de um deck), mas a marcação fica salva no card
   const session = useStudySession(disciplineStudy?.cards ?? [], {
-    onSaveDifficulty: saveCardDifficulty,
+    onSaveDifficulty: (card, difficulty) =>
+      saveCardDifficulty(card, difficulty, reviewSession.sessionId),
   });
   const [confirmVisible, setConfirmVisible] = useState(false);
+  // O estudo chegou ao fim: conclui a sessão
+  if (disciplineStudy && disciplineStudy.cards.length > 0 && session.finished && !completed) {
+    setCompleted(true);
+  }
 
   const handleEnd = () => {
     // Volta para a configuração (que fica por baixo na pilha, com as escolhas); aberta sem
@@ -60,6 +74,7 @@ export default function DisciplineStudyScreen() {
         onConfirm={() => {
           setConfirmVisible(false);
           session.saveMark();
+          reviewSession.end();
           handleEnd();
         }}
         // Só fecha: o card, o lado e a dificuldade continuam como estavam

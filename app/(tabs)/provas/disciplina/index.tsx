@@ -12,11 +12,13 @@ import { BACK_LABEL } from '@/constants/helpContent';
 import { useExamDisciplineStudyForm } from '@/hooks/useExamDisciplineStudyForm';
 import { useExams } from '@/hooks/useExams';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 
 /** Configurar Prova por Disciplina, aberto pelo "Estudar por Disciplina" de Minhas Provas */
 export default function ExamDisciplineStudyConfigScreen() {
   const router = useRouter();
   const { startDisciplineStudy } = useExams();
+  const guard = useSubmitGuard();
   const form = useExamDisciplineStudyForm({
     messages: {
       discipline: EXAM_DISCIPLINE_STUDY_CONTENT.disciplineRequired,
@@ -55,14 +57,16 @@ export default function ExamDisciplineStudyConfigScreen() {
           error: form.errors.difficulty,
         }}
         onStudy={() => {
-          const study = form.submit();
-          if (study) {
-            // Prova temporária: fica só em memória, fora de Minhas Provas
-            startDisciplineStudy(study);
-            // push: a configuração fica por baixo e sair/entregar a prova volta para ela
-            router.push({
-              pathname: '/(tabs)/provas/[provaId]/estudar',
-              params: { provaId: DISCIPLINE_STUDY_EXAM_ID },
+          const choices = form.submit();
+          if (choices) {
+            // O back sorteia as questões e cria a realização (fora de Minhas Provas)
+            guard(async () => {
+              if (!(await startDisciplineStudy(choices))) return;
+              // push: a configuração fica por baixo e sair/entregar a prova volta para ela
+              router.push({
+                pathname: '/(tabs)/provas/[provaId]/estudar',
+                params: { provaId: DISCIPLINE_STUDY_EXAM_ID },
+              });
             });
           }
         }}

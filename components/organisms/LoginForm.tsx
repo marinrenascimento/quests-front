@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Checkbox } from '@/components/atoms/Checkbox';
@@ -22,13 +22,20 @@ type Props = {
   onRegisterPress: () => void;
   /** "Esqueceu Sua Senha?": abre o modal de suporte (não há recuperação de senha no app) */
   onForgotPasswordPress: () => void;
+  /** Erros devolvidos pelo back para um campo, mostrados abaixo dele */
+  serverErrors?: Errors;
 };
 
-export function LoginForm({ onSubmit, onRegisterPress, onForgotPasswordPress }: Props) {
+export function LoginForm({ onSubmit, onRegisterPress, onForgotPasswordPress, serverErrors }: Props) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<Errors>({});
+
+  // Cada resposta de erro do back vem num objeto novo, então mostra de novo mesmo se repetir
+  useEffect(() => {
+    if (serverErrors) setErrors((prev) => ({ ...prev, ...serverErrors }));
+  }, [serverErrors]);
 
   function handleSubmit() {
     const nextErrors: Errors = {};
@@ -57,6 +64,7 @@ export function LoginForm({ onSubmit, onRegisterPress, onForgotPasswordPress }: 
           error={errors.username}
           autoCapitalize="none"
           autoCorrect={false}
+          autoComplete="username"
           returnKeyType="next"
         />
       </View>
@@ -74,6 +82,7 @@ export function LoginForm({ onSubmit, onRegisterPress, onForgotPasswordPress }: 
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
+          autoComplete="current-password"
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
         />

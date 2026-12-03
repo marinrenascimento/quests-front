@@ -1,26 +1,44 @@
 import { useEffect, useRef } from 'react';
 
-import { GAME_MATCH_CONFIG } from '@/constants/games';
+import { GAME_MATCH_CONFIG, GameDifficulty, GameId } from '@/constants/games';
+import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { useUser } from '@/hooks/useUser';
+import { apiRequest } from '@/utils/api';
+
+/** O jogo e o nível da partida, registrados no back junto com cada partida completa */
+export type GameMatchInfo = { gameId: GameId; difficulty: GameDifficulty };
 
 /**
- * Partidas de um jogo, a partir dos acertos (`score`): cada partida completa soma 1 ponto às moedas
- * do usuário (RN-313). Os pontos ganhos não voltam atrás: recomeçar o jogo zera só a contagem de
- * partidas.
+ * Partidas de um jogo, a partir dos acertos (`score`): a cada `itemsPerMatch` acertos, uma partida
+ * completa, registrada no back (POST /game-matches), que soma 1 ponto às moedas do usuário
+ * (RN-313) e devolve o total. Os pontos ganhos não voltam atrás: recomeçar o jogo zera só a
+ * contagem de partidas.
  */
-export function useGameMatches(score: number) {
-  const { addCoins } = useUser();
-  const { itemsPerMatch, pointsPerMatch } = GAME_MATCH_CONFIG;
+export function useGameMatches(
+  score: number,
+  itemsPerMatch: number = GAME_MATCH_CONFIG.itemsPerMatch,
+  { gameId, difficulty }: GameMatchInfo,
+) {
+  const { token, setCoins } = useUser();
+  const { showError } = useErrorNotice();
+  const { pointsPerMatch } = GAME_MATCH_CONFIG;
   const completedMatches = Math.floor(score / itemsPerMatch);
-  // Ref (e não estado): só evita dar de novo os pontos de uma partida já contada
+  // Ref (e não estado): só evita registrar de novo uma partida já contada
   const awardedMatches = useRef(0);
 
   useEffect(() => {
-    if (completedMatches > awardedMatches.current) {
-      addCoins((completedMatches - awardedMatches.current) * pointsPerMatch);
-    }
+    const newMatches = completedMatches - awardedMatches.current;
     awardedMatches.current = completedMatches;
-  }, [completedMatches, pointsPerMatch, addCoins]);
+    for (let index = 0; index < newMatches; index += 1) {
+      apiRequest<{ coins: number }>('/game-matches', {
+        method: 'POST',
+        body: { gameId, difficulty },
+        token,
+      })
+        .then((result) => setCoins(result.coins))
+        .catch(showError);
+    }
+  }, [completedMatches, gameId, difficulty, token, setCoins, showError]);
 
   return {
     /** Partida em andamento, começando em 1 */

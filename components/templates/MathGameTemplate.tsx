@@ -37,9 +37,13 @@ export function MathGameTemplate({ scene, content, game, paused, onExit }: Props
         equationText={game.equation.text}
         monsterId={game.monsterId}
         phase={game.phase}
+        shotId={game.shotId}
+        hurtId={game.hurtId}
         paused={paused}
         crossingMs={MATH_GAME_CONFIG.crossingMs}
         fadeMs={MATH_GAME_CONFIG.fadeMs}
+        arrowMs={MATH_GAME_CONFIG.arrowMs}
+        hopMs={MATH_GAME_CONFIG.hopMs}
         onMonsterReached={game.monsterReached}
         onMonsterGone={game.monsterGone}
       />

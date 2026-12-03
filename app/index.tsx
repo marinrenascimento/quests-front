@@ -1,7 +1,26 @@
 import { Redirect } from 'expo-router';
+import { useEffect, useState } from 'react';
 
-// Primeira tela do app: login.
-// TODO: integrar com o back (se já houver sessão salva, ir direto para /(tabs)).
+import { useUser } from '@/hooks/useUser';
+
+// Primeira tela do app: com sessão guardada ("Lembrar de Mim") e ainda válida, vai direto para a
+// Home; senão, para o login (RN-001, RN-002).
 export default function Index() {
-  return <Redirect href="/login" />;
+  const { restoreSession } = useUser();
+  const [target, setTarget] = useState<'/(tabs)' | '/login' | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    restoreSession()
+      .catch(() => false)
+      .then((restored) => {
+        if (active) setTarget(restored ? '/(tabs)' : '/login');
+      });
+    return () => {
+      active = false;
+    };
+  }, [restoreSession]);
+
+  if (!target) return null;
+  return <Redirect href={target} />;
 }

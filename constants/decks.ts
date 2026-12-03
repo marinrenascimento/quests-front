@@ -9,7 +9,7 @@ export type Deck = {
   id: string;
   title: string;
   description: string;
-  /** Quantidade de cards: fonte única da contagem (os cards fictícios são gerados com ela) */
+  /** Quantidade de cards do deck */
   cardsCount: number;
 };
 
@@ -21,7 +21,7 @@ export type DeckCard = {
   front: string;
   /** Verso do card na revisão: a resposta */
   back: string;
-  /** Disciplina e conteúdo do card (ids do catálogo de constants/mockSubjects + criados no app) */
+  /** Disciplina e conteúdo do card (ids do catálogo de disciplinas e conteúdos do back) */
   disciplineId: string;
   contentId: string;
   /**

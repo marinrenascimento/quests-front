@@ -11,15 +11,17 @@ import {
 import { BACK_LABEL } from '@/constants/helpContent';
 import { useExams } from '@/hooks/useExams';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { useQuestionForm } from '@/hooks/useQuestionForm';
 
 /** Editar Questão, aberto pela caneta em Questões da Prova ou pelo "Editar" do Visualizar */
 export default function EditExamQuestionScreen() {
   const router = useRouter();
   const { provaId, questaoId } = useLocalSearchParams<{ provaId: string; questaoId: string }>();
-  // TODO: substituir pelos dados do back.
+  // As questões das provas do usuário já vêm completas do back (enunciado e alternativas)
   const { getExam, getExamQuestions, updateQuestion } = useExams();
   const exam = getExam(provaId);
+  const guard = useSubmitGuard();
   const question = exam
     ? getExamQuestions(exam.id).find((item) => item.id === questaoId)
     : undefined;
@@ -77,10 +79,11 @@ export default function EditExamQuestionScreen() {
         onSave={() => {
           const values = form.submit();
           if (values && exam && question) {
-            // Questões da Prova, o Visualizar e a realização já leem a questão alterada
-            // TODO: salvar a edição da questão no back.
-            updateQuestion(exam.id, question.id, values);
-            handleLeave();
+            // Salva no back; Questões da Prova e o Visualizar já leem a questão alterada. Com
+            // erro, o aviso aparece e os campos continuam como estavam.
+            guard(async () => {
+              if (await updateQuestion(exam.id, question.id, values)) handleLeave();
+            });
           }
         }}
         onCancel={requestLeave}

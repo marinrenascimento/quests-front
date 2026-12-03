@@ -8,14 +8,15 @@ import { BACK_LABEL } from '@/constants/helpContent';
 import { useDecks } from '@/hooks/useDecks';
 import { useFlashcardForm } from '@/hooks/useFlashcardForm';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
+import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 
 /** Novo Flashcard aberto pelo "Adicionar Card" de um deck que já existe */
 export default function AddDeckCardScreen() {
   const router = useRouter();
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
   const { decks, addCardToDeck } = useDecks();
-  // TODO: substituir pelos dados do back.
   const deck = decks.find((item) => item.id === deckId);
+  const guard = useSubmitGuard();
   const form = useFlashcardForm({
     requiredMessages: {
       discipline: FLASHCARD_FORM_CONTENT.disciplineRequired,
@@ -47,12 +48,11 @@ export default function AddDeckCardScreen() {
         onSave={() => {
           const card = form.submit();
           if (card) {
-            // Entra no fim do deck, que mostra o toast de sucesso ao voltar
-            // TODO: salvar o card no back.
-            if (deck) {
-              addCardToDeck(deck.id, card);
-            }
-            handleLeave();
+            // Salva no fim do deck, que mostra o toast de sucesso ao voltar. Com erro, o aviso
+            // aparece e os campos continuam como estavam.
+            guard(async () => {
+              if (!deck || (await addCardToDeck(deck.id, card))) handleLeave();
+            });
           }
         }}
         onCancel={openConfirm}

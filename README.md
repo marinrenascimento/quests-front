@@ -11,7 +11,7 @@
 
 O front é a interface do jogo/app: telas, avatares, cenários, níveis etc. (veja as imagens em `assets/images/`). Ele não guarda regras de negócio nem dados permanentes, que ficam a cargo do back.
 
-> **Estado atual:** as telas funcionam com dados fictícios e em memória (`constants/mock*`), sem chamar o back: tudo some ao fechar o app. O que cada tela faz está em `docs/REGRAS_DE_NEGOCIO.md`, e os jogos, em `docs/JOGOS.md`. Ainda sobram arquivos de exemplo do `create-expo-app`, como `app/(tabs)/explore.tsx`, `app/modal.tsx`, os componentes `themed-*` e o `parallax-scroll-view`.
+> **Estado atual:** todas as telas chamam o back (ver "Chamando o back a partir do app"): cadastro, login, decks, cards, revisão, provas, vestibulares, catálogo, Rank, relatórios, jogos e Perfil. O app não tem mais dados fictícios; os únicos dados prontos são os do seed do back (contas de teste com a senha `12345678`, o histórico delas, os vestibulares e o conteúdo dos jogos). Sem o back rodando, o app não passa do login. O que cada tela faz está em `docs/REGRAS_DE_NEGOCIO.md`, e os jogos, em `docs/JOGOS.md`. Ainda sobram arquivos de exemplo do `create-expo-app`, como `app/(tabs)/explore.tsx`, `app/modal.tsx`, os componentes `themed-*` e o `parallax-scroll-view`.
 
 ## Stack e versões
 
@@ -98,7 +98,23 @@ fetch('http://localhost:3000/...')
 fetch('http://192.168.0.15:3000/...')
 ```
 
-> O IP muda conforme a rede, então não deixe IP fixo espalhado pelo código. A forma de centralizar a URL da API (arquivo em `constants/`, variável de ambiente etc.) ainda será definida pelo grupo.
+> O IP muda conforme a rede, então não deixe IP fixo espalhado pelo código.
+
+A URL da API fica centralizada em `constants/api.ts` (`API_URL`), e as chamadas passam por `apiRequest`, de `utils/api.ts`. A URL é escolhida assim:
+
+1. `EXPO_PUBLIC_API_URL`, se estiver definida num arquivo `.env` do front (ex.: `EXPO_PUBLIC_API_URL=http://192.168.0.15:3000`). Depois de mudar, recarregue o app;
+2. senão, o IP do PC que está rodando o `npx expo start` (o Expo Go já conhece esse IP), na porta `3000`;
+3. senão, `http://localhost:3000`, que só funciona no navegador do próprio PC.
+
+Na maioria dos casos não é preciso configurar nada: basta o back estar rodando (`npm run dev` na pasta `back`) e o celular estar no mesmo Wi-Fi do PC.
+
+Como os dados chegam ao app:
+
+- `useUser` guarda o usuário logado e o token (no aparelho só com "Lembrar de Mim"). Um `401` em qualquer chamada encerra a sessão e volta para o login.
+- `useSubjects`, `useDecks` e `useExams` buscam o catálogo, os decks (com os cards) e as provas ao entrar no app, e as telas só aparecem depois dessa primeira carga. Criar, editar e excluir chamam o back e atualizam a lista com a resposta dele.
+- Rank, relatórios e acessos recentes são buscados com `useApiQuery`, de novo a cada vez que a tela aparece.
+- A revisão (`useReviewSession`) e a prova (`useExamAttempt`) são abertas no back e encerradas ao sair da tela.
+- Os erros do back aparecem num aviso único (`useErrorNotice`), com o mesmo visual do modal de confirmação; os erros de campo aparecem abaixo do campo.
 
 ### Outros comandos úteis
 
@@ -153,10 +169,10 @@ front/
 │   ├── organisms/            # Blocos maiores da tela
 │   ├── templates/            # Esqueleto de cada tela
 │   └── ui/                   # collapsible, icon-symbol (do template)
-├── constants/                # Tema, textos das telas e dados fictícios (mock*)
+├── constants/                # Tema, textos das telas e configurações (api.ts, games.ts...)
 ├── docs/                     # REGRAS_DE_NEGOCIO.md e JOGOS.md
-├── hooks/                    # Lógica reutilizável e fontes de dados em memória (useUser, useDecks...)
-├── utils/                    # Funções sem React (mathEquation, validation...)
+├── hooks/                    # Lógica reutilizável e dados vindos do back (useUser, useDecks...)
+├── utils/                    # Funções sem React (api, apiTypes, mathEquation, validation...)
 ├── scripts/
 │   └── reset-project.js      # Script do template (ver aviso acima)
 ├── .vscode/                  # Configurações recomendadas do VS Code

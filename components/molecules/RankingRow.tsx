@@ -20,7 +20,9 @@ type Props = {
 };
 
 // Medidas do mockup do Rank, em px
-const ROW_HEIGHT = 43.4;
+/** Altura da linha: a lista do Rank (RankingList) mede a sua janela de rolagem por ela */
+export const RANKING_ROW_HEIGHT = 43.4;
+const ROW_HEIGHT = RANKING_ROW_HEIGHT;
 const ROW_RADIUS = 8;
 const PADDING_LEFT = 10.5;
 const PADDING_RIGHT = 6.7;

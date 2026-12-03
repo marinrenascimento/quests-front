@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Checkbox } from '@/components/atoms/Checkbox';
@@ -7,7 +7,7 @@ import { PrimaryButton } from '@/components/atoms/PrimaryButton';
 import { SecondaryButton } from '@/components/atoms/SecondaryButton';
 import { Title } from '@/components/atoms/Title';
 import { FormField } from '@/components/molecules/FormField';
-import { isValidEmail } from '@/utils/validation';
+import { isValidEmail, isValidPassword } from '@/utils/validation';
 
 export type RegisterValues = {
   name: string;
@@ -26,9 +26,11 @@ type Props = {
   onLoginPress: () => void;
   /** "Esqueceu Sua Senha?": abre o modal de suporte (não há recuperação de senha no app) */
   onForgotPasswordPress: () => void;
+  /** Erros devolvidos pelo back (ex.: usuário ou e-mail já em uso), mostrados abaixo do campo */
+  serverErrors?: Errors;
 };
 
-export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress }: Props) {
+export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress, serverErrors }: Props) {
   const [name, setName] = useState('');
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -36,6 +38,11 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress }: 
   const [confirmPassword, setConfirmPassword] = useState('');
   const [remember, setRemember] = useState(true);
   const [errors, setErrors] = useState<Errors>({});
+
+  // Cada resposta de erro do back vem num objeto novo, então mostra de novo mesmo se repetir
+  useEffect(() => {
+    if (serverErrors) setErrors((prev) => ({ ...prev, ...serverErrors }));
+  }, [serverErrors]);
 
   function clearError(field: Field) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -48,6 +55,7 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress }: 
     if (!email.trim()) nextErrors.email = 'Informe o Seu E-mail.';
     else if (!isValidEmail(email.trim())) nextErrors.email = 'Digite um E-mail Válido.';
     if (!password) nextErrors.password = 'Informe a Sua Senha.';
+    else if (!isValidPassword(password)) nextErrors.password = 'Use Pelo Menos 8 Caracteres, com Letras e Números.';
     if (!confirmPassword) nextErrors.confirmPassword = 'Repita a Sua Senha.';
     else if (password !== confirmPassword) nextErrors.confirmPassword = 'As Senhas Não Coincidem.';
 
@@ -79,6 +87,7 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress }: 
           }}
           error={errors.name}
           autoCapitalize="words"
+          autoComplete="name"
           returnKeyType="next"
         />
       </View>
@@ -96,6 +105,8 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress }: 
           error={errors.username}
           autoCapitalize="none"
           autoCorrect={false}
+          // Diz ao navegador qual é o usuário: sem isso, ele salvava o e-mail no lugar
+          autoComplete="username"
           returnKeyType="next"
         />
       </View>
@@ -133,6 +144,7 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress }: 
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
+          autoComplete="new-password"
           returnKeyType="next"
         />
       </View>
@@ -151,6 +163,7 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress }: 
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
+          autoComplete="new-password"
           returnKeyType="done"
           onSubmitEditing={handleSubmit}
         />

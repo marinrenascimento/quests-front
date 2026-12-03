@@ -36,7 +36,9 @@ type Props = {
 const TOP_GAP = 8;
 const SECTION_GAP = 10;
 const OPTION_GAP = 7;
-const WORD_SIZE = 25;
+const WORD_SIZE = 34;
+const PROMPT_SIZE = 14;
+const PROMPT_LINE_HEIGHT = 18;
 const WORD_RADIUS = 10;
 const WORD_PADDING_HORIZONTAL = 14;
 const WORD_PADDING_VERTICAL = 10;
@@ -45,7 +47,7 @@ const PROMPT_GAP = 3;
 /**
  * Painel do jogo Goblin Ortográfico: no topo, "Sair", vidas, o número da partida, a contagem e as 3
  * opções, uma embaixo da outra (as palavras são longas para ficarem lado a lado); no meio da tela, a
- * palavra errada. Fica por cima do cenário e respeita a barra de status do aparelho.
+ * palavra errada, numa caixa com as laterais alinhadas às opções. Fica por cima do cenário e respeita a barra de status do aparelho.
  */
 export function SpellingGameBoard({
   content,
@@ -83,7 +85,11 @@ export function SpellingGameBoard({
               paddingVertical: scale(WORD_PADDING_VERTICAL),
             },
           ]}>
-          <BodyText align="center" style={[styles.prompt, { marginBottom: scale(PROMPT_GAP) }]}>
+          <BodyText
+            size={scale(PROMPT_SIZE)}
+            lineHeight={scale(PROMPT_LINE_HEIGHT)}
+            align="center"
+            style={[styles.prompt, { marginBottom: scale(PROMPT_GAP) }]}>
             {content.prompt}
           </BodyText>
           <GameWordText size={scale(WORD_SIZE)}>{shownWord}</GameWordText>
@@ -142,8 +148,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // Mesma largura das opções: as laterais ficam alinhadas com elas
   wordBox: {
-    maxWidth: '100%',
+    alignSelf: 'stretch',
     backgroundColor: Palette.gameEquationBackground,
   },
   prompt: {

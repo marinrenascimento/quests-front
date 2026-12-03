@@ -3,6 +3,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TrimmedImage } from '@/components/atoms/TrimmedImage';
+import { WordMeaningNote } from '@/components/molecules/WordMeaningNote';
 import { SpellingGameBoard } from '@/components/organisms/SpellingGameBoard';
 import {
   GAME_MATCH_CONFIG,
@@ -26,10 +27,15 @@ type Props = {
 const GOBLIN_WIDTH = 146;
 const GOBLIN_LEFT = 8;
 const GOBLIN_BOTTOM = 10;
+/** Significado da palavra: à direita da mesinha do goblin, até a margem da tela */
+const MEANING_GAP = 4;
+const MEANING_RIGHT = 15;
+/** Acima da base do goblin: a nota fica na altura do tampo da mesinha */
+const MEANING_BOTTOM = 18;
 
 /**
  * Template da partida do Goblin Ortográfico: tela cheia, sem TopBar, com o cenário atrás, o goblin
- * no canto inferior esquerdo e o painel por cima. A barra de status fica clara porque o fundo é
+ * no canto inferior esquerdo, o significado da palavra ao lado da mesinha dele e o painel por cima. A barra de status fica clara porque o fundo é
  * escuro.
  */
 export function SpellingGameTemplate({ scene, content, game, onExit }: Props) {
@@ -50,6 +56,19 @@ export function SpellingGameTemplate({ scene, content, game, onExit }: Props) {
             width: scale(GOBLIN_WIDTH),
             left: scale(GOBLIN_LEFT),
             bottom: insets.bottom + scale(GOBLIN_BOTTOM),
+          },
+        ]}
+      />
+      <WordMeaningNote
+        title={content.meaningTitle}
+        meaning={game.round.meaning}
+        accessibilityLabel={content.meaningLabel(game.round.meaning)}
+        style={[
+          styles.meaning,
+          {
+            left: scale(GOBLIN_LEFT + GOBLIN_WIDTH + MEANING_GAP),
+            right: scale(MEANING_RIGHT),
+            bottom: insets.bottom + scale(GOBLIN_BOTTOM + MEANING_BOTTOM),
           },
         ]}
       />
@@ -84,6 +103,9 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   goblin: {
+    position: 'absolute',
+  },
+  meaning: {
     position: 'absolute',
   },
 });

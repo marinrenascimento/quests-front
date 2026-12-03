@@ -1,7 +1,9 @@
 import { useState } from 'react';
 
 import { DELETE_ACCOUNT_CONFIRM_CONTENT, PROFILE_CONTENT } from '@/constants/profile';
+import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { useUser } from '@/hooks/useUser';
+import { ApiError } from '@/utils/api';
 import { isValidEmail, isValidPassword } from '@/utils/validation';
 
 type AccountField = 'name' | 'email' | 'emailPassword';
@@ -17,10 +19,12 @@ const EMPTY_PASSWORDS: Record<PasswordField, string> = {
 /**
  * Formulários do Perfil em estado local, no padrão do cadastro: os erros só aparecem ao salvar e
  * somem quando o campo volta a ser preenchido. Os botões de cada formulário só aparecem com algo
- * a salvar. Sair da tela descarta o que não foi salvo.
+ * a salvar. Sair da tela descarta o que não foi salvo. Salvar envia ao back, que confere a senha e
+ * se o e-mail já está em uso: os erros dele aparecem abaixo do campo; os outros, no aviso.
  */
 export function useProfileForm() {
   const user = useUser();
+  const { showError } = useErrorNotice();
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [emailPassword, setEmailPassword] = useState('');
@@ -75,14 +79,26 @@ export function useProfileForm() {
       setDeletePasswordValue('');
       setDeletePasswordError(undefined);
     },
-    /** Confere se a senha foi digitada e mostra o erro. Devolve se pode excluir a conta. */
-    checkDeletePassword: (): boolean => {
+    /**
+     * Confere se a senha foi digitada e exclui a conta no back, que confere a senha (RN-339) e
+     * encerra a sessão. Senha errada aparece abaixo do campo. Devolve se excluiu.
+     */
+    deleteAccount: async (): Promise<boolean> => {
       if (!deletePassword) {
         setDeletePasswordError(DELETE_ACCOUNT_CONFIRM_CONTENT.passwordRequired);
         return false;
       }
-      // TODO: enviar a senha ao back, que confere antes de excluir a conta.
-      return true;
+      try {
+        await user.deleteAccount(deletePassword);
+        return true;
+      } catch (err) {
+        if (err instanceof ApiError && err.fields.password) {
+          setDeletePasswordError(err.fields.password);
+        } else {
+          showError(err);
+        }
+        return false;
+      }
     },
     setPassword: (field: PasswordField, text: string) => {
       setPasswords((prev) => ({ ...prev, [field]: text }));
@@ -99,8 +115,8 @@ export function useProfileForm() {
       setPasswords(EMPTY_PASSWORDS);
       setPasswordErrors({});
     },
-    /** Confere o nome e o e-mail e, com tudo certo, salva. Devolve se salvou. */
-    saveAccount: (): boolean => {
+    /** Confere o nome e o e-mail e, com tudo certo, salva no back. Devolve se salvou. */
+    saveAccount: async (): Promise<boolean> => {
       const nextName = name.trim();
       const nextEmail = email.trim();
       const nextErrors: Errors<AccountField> = {};
@@ -115,15 +131,32 @@ export function useProfileForm() {
       if (Object.keys(nextErrors).length > 0) {
         return false;
       }
-      // TODO: salvar no back, que confere a senha e se o e-mail já está em uso (409).
-      user.updateAccount({ name: nextName, email: nextEmail });
+      try {
+        await user.updateAccount({
+          name: nextName,
+          email: nextEmail,
+          ...(emailChanged && { password: emailPassword }),
+        });
+      } catch (err) {
+        // Senha incorreta ou e-mail em uso (409): abaixo do campo
+        if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
+          setAccountErrors({
+            name: err.fields.name,
+            email: err.fields.email,
+            emailPassword: err.fields.password,
+          });
+        } else {
+          showError(err);
+        }
+        return false;
+      }
       setName(nextName);
       setEmail(nextEmail);
       setEmailPassword('');
       return true;
     },
-    /** Confere as senhas e, com tudo certo, limpa os campos. Devolve se alterou. */
-    savePassword: (): boolean => {
+    /** Confere as senhas e, com tudo certo, troca no back e limpa os campos. Devolve se alterou. */
+    savePassword: async (): Promise<boolean> => {
       const { currentPassword, newPassword, confirmPassword } = passwords;
       const nextErrors: Errors<PasswordField> = {};
       if (!currentPassword) nextErrors.currentPassword = PROFILE_CONTENT.currentPasswordRequired;
@@ -141,7 +174,20 @@ export function useProfileForm() {
       if (Object.keys(nextErrors).length > 0) {
         return false;
       }
-      // TODO: enviar ao back, que confere a senha atual (o app não conhece a senha).
+      try {
+        await user.changePassword({ currentPassword, newPassword });
+      } catch (err) {
+        // Senha atual incorreta ou nova senha recusada: abaixo do campo
+        if (err instanceof ApiError && Object.keys(err.fields).length > 0) {
+          setPasswordErrors({
+            currentPassword: err.fields.currentPassword,
+            newPassword: err.fields.newPassword,
+          });
+        } else {
+          showError(err);
+        }
+        return false;
+      }
       setPasswords(EMPTY_PASSWORDS);
       return true;
     },

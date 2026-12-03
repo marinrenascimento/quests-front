@@ -72,8 +72,7 @@ export const GAMES: GameInfo[] = [
   {
     id: 'mago-da-ciencia',
     name: 'Mago da Ciência',
-    description:
-      'Responda às perguntas de ciências da natureza, biologia e química, achando as respostas na grade.',
+    description: 'Responda às perguntas de ciências da natureza, achando as respostas na grade.',
     image: MAGE_IMAGE,
     background: require('@/assets/images/cenarios/cenarioMago.png'),
   },
@@ -89,16 +88,18 @@ export const GAMES_CONTENT = {
 };
 
 /**
- * Partidas do Elfo Matemático e do Goblin Ortográfico (RN-313): a cada 6 acertos o jogador completa
- * uma partida, que dá 1 ponto. A partida é o nível dentro do jogo, sem relação com o nível do app.
+ * Partidas dos jogos (RN-313): no Elfo Matemático e no Goblin Ortográfico, a cada 6 acertos o
+ * jogador completa uma partida, que dá 1 ponto. No Mago da Ciência, cada caça-palavras é uma partida
+ * (`WORD_SEARCH_CONFIG.questionsPerPuzzle` respostas). A partida é o nível dentro do jogo, sem
+ * relação com o nível do app.
  */
 export const GAME_MATCH_CONFIG = {
-  /** Monstros derrotados ou palavras corrigidas em cada partida */
+  /** Monstros derrotados ou palavras corrigidas em cada partida do Elfo e do Goblin */
   itemsPerMatch: 6,
   pointsPerMatch: 1,
 };
 
-/** Textos iguais nos jogos com partidas */
+/** Textos iguais em todos os jogos: o número da partida e os pontos */
 const GAME_MATCH_CONTENT = {
   matchLabel: 'Partida',
   /** Lido pelo leitor de tela no número da partida */
@@ -113,6 +114,9 @@ const GAME_MATCH_CONTENT = {
  * (RN-305).
  */
 export type GameDifficulty = 'facil' | 'medio' | 'dificil';
+
+/** Id de um jogo (o mesmo que o back registra em cada partida) */
+export type GameId = GameInfo['id'];
 
 /** Dificuldade que já vem escolhida na preparação de um jogo */
 export const DEFAULT_GAME_DIFFICULTY: GameDifficulty = 'facil';
@@ -192,6 +196,10 @@ export const MATH_GAME_CONFIG = {
   crossingMs: 12000,
   /** Quanto o monstro leva para aparecer e para sumir, em ms */
   fadeMs: 300,
+  /** Quanto a flecha leva do elfo até o monstro, em ms */
+  arrowMs: 250,
+  /** Quanto dura o pulo do monstro atingido e do elfo que perde vida, em ms */
+  hopMs: 300,
 };
 
 /** Cenário do Elfo Matemático: o fundo, os personagens e a altura do chão */
@@ -203,6 +211,8 @@ export type GameScene = {
   groundRatio: number;
   elf: TrimmedImageSpec;
   monster: TrimmedImageSpec;
+  /** Flecha que o elfo atira a cada resposta (aponta para a direita, sem margem transparente) */
+  arrow: { source: ImageSourcePropType; imageSize: { width: number; height: number } };
 };
 
 export const ELF_GAME_SCENE: GameScene = {
@@ -212,6 +222,10 @@ export const ELF_GAME_SCENE: GameScene = {
   groundRatio: 0.805,
   elf: ELF_IMAGE,
   monster: MONSTER_IMAGE,
+  arrow: {
+    source: require('@/assets/images/jogos/flechaJogo.png'),
+    imageSize: { width: 644, height: 98 },
+  },
 };
 
 /** Textos iguais em todos os jogos: a barra do topo da partida */
@@ -247,9 +261,9 @@ export const MATH_GAME_CONTENT = {
   title: 'Elfo Matemático',
   howTo: [
     'Um monstro por vez caminha na direção do elfo, com uma equação em cima da cabeça.',
-    'Toque na resposta certa, no topo da tela, para o monstro desaparecer.',
+    'Toque na resposta certa, no topo da tela, para o elfo acertar o monstro com a flecha.',
     'A cada 6 monstros derrotados, você completa uma partida e ganha 1 ponto.',
-    'Se o monstro alcançar o elfo, você perde 1 das 3 vidas. Sem vidas, o jogo acaba.',
+    'Cada resposta errada tira 1 das 3 vidas, e o monstro continua andando. Se ele alcançar o elfo, você também perde 1 vida. Sem vidas, o jogo acaba.',
   ],
   /** Progresso na partida (exibido em caixa alta): "3/6 Monstros" */
   progressLabel: (done: number, total: number) => `${done}/${total} Monstros`,
@@ -273,6 +287,11 @@ export type SpellingWord = {
   shown: string;
   /** As 2 opções erradas, mostradas junto com a correta */
   wrong: [string, string];
+  /**
+   * O que a palavra quer dizer, mostrado ao lado do goblin (RN-315). Diz qual palavra se procura
+   * quando existem duas escritas com significados diferentes, sem mostrar a escrita certa.
+   */
+  meaning: string;
 };
 
 /** Valores do Goblin Ortográfico */
@@ -308,6 +327,9 @@ export const SPELLING_GAME_CONTENT = {
   progressAccessibilityLabel: (done: number, total: number) =>
     `Palavras corrigidas nesta partida: ${done} de ${total}`,
   optionLabel: (word: string) => `Opção ${word}`,
+  /** Título do significado da palavra, ao lado do goblin */
+  meaningTitle: 'Significado',
+  meaningLabel: (meaning: string) => `Significado da palavra: ${meaning}`,
   shownLabel: (word: string) => `Palavra errada: ${word}`,
   /** Destaque do modal de fim de jogo */
   gameOverLabels: { one: 'Palavra Corrigida', other: 'Palavras Corrigidas' },
@@ -352,34 +374,36 @@ export const WORD_SEARCH_LEVELS: Record<GameDifficulty, WordSearchLevel> = {
 
 /** Valores do Mago da Ciência */
 export const WORD_SEARCH_CONFIG = {
-  /** Perguntas em cada caça-palavras */
-  questionsPerPuzzle: 3,
+  /** Perguntas em cada caça-palavras, que é uma partida (RN-313) */
+  questionsPerPuzzle: 5,
   /** Quanto o caça-palavras completo fica na tela antes do próximo, em ms (o tempo do aviso) */
   completedPauseMs: 2500,
   /** Quanto uma seleção errada fica vermelha, em ms */
   missFlashMs: 400,
 };
 
-/** Cenário do Mago da Ciência: o fundo e o mago, no canto inferior */
+/** Cenário do Mago da Ciência: só o fundo (o mago aparece na vitrine, não na partida) */
 export const MAGE_GAME_SCENE = {
   background: require('@/assets/images/jogos/cenarioJogoMago.png') as ImageSourcePropType,
-  mage: MAGE_IMAGE,
 };
 
 /** Textos do Mago da Ciência: preparação e partida */
 export const WORD_SEARCH_CONTENT = {
   ...GAME_STATUS_CONTENT,
   ...GAME_SETUP_CONTENT,
+  ...GAME_MATCH_CONTENT,
   title: 'Mago da Ciência',
   howTo: [
-    'Cada caça-palavras tem 3 perguntas de ciências da natureza, de biologia ou química, e as respostas estão escondidas na grade.',
+    'Cada caça-palavras tem 5 perguntas de ciências da natureza, de biologia ou química, e as respostas estão escondidas na grade.',
     'Arraste da primeira até a última letra da resposta, ou toque nas duas.',
-    'Não há vidas nem tempo. Ao achar as 3 respostas, vem o próximo caça-palavras.',
+    'Cada caça-palavras é uma partida: ao achar as 5 respostas, você ganha 1 ponto e vai para a próxima partida.',
+    'Não há vidas nem tempo.',
   ],
-  /** Contagem durante a partida (exibida em caixa alta) */
-  scoreLabels: { one: 'Completo', other: 'Completos' },
-  scoreAccessibilityLabel: (score: number) => `Caça-palavras completos: ${score}`,
-  /** Aviso ao achar as 3 respostas */
+  /** Progresso na partida (exibido em caixa alta): "3/5 Respostas" */
+  progressLabel: (done: number, total: number) => `${done}/${total} Respostas`,
+  progressAccessibilityLabel: (done: number, total: number) =>
+    `Respostas achadas nesta partida: ${done} de ${total}`,
+  /** Aviso ao achar as 5 respostas */
   completedToast: 'Caça-Palavras Completo!',
   questionLabel: (position: number, question: string, answer?: string) =>
     answer

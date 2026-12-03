@@ -61,6 +61,8 @@ export const Palette = {
   /** Verde escuro do TopBar: abas inativas, divisores, pílula e silhueta do avatar.
    * Também nos slots e no título "ACESSOS RECENTES" da Home (#0F3730 no mockup). */
   forest: '#123A32',
+  /** Cinza dos avatares e fundos ainda não liberados pelo nível (Perfil, RN-335) */
+  locked: '#9A9A9A',
   /** Cinza claro do fundo da Home */
   homeBackground: '#EEEDE9',
   /**

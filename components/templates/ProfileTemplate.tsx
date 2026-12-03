@@ -10,6 +10,7 @@ import { TopBar } from '@/components/organisms/TopBar';
 import {
   BACKGROUNDS,
   BASIC_AVATARS,
+  isProfileImageLocked,
   ProfileContent,
   UPGRADED_AVATARS,
 } from '@/constants/profile';
@@ -60,6 +61,9 @@ export function ProfileTemplate({
   const handleTabPress = useTopBarNavigation();
   const user = useUser();
   const rankLevel = rankLevelForCoins(user.coins);
+  const level = levelForCoins(user.coins);
+  // Segue as moedas: ao subir de nível, o avatar ou fundo liberado volta a ter cor e toque
+  const isLocked = (id: string) => isProfileImageLocked(id, level);
 
   return (
     <HelpLayout
@@ -75,7 +79,7 @@ export function ProfileTemplate({
         avatarLabel={content.avatarLabel(user.name)}
         avatar={user.avatar.image}
         background={user.background?.image}
-        levelLabel={content.levelLabel(levelForCoins(user.coins), RANK_LEVEL_LABELS[rankLevel])}
+        levelLabel={content.levelLabel(level, RANK_LEVEL_LABELS[rankLevel])}
         rankLevel={rankLevel}
         points={{
           label: content.pointsLabel,
@@ -94,6 +98,7 @@ export function ProfileTemplate({
             onChangeText: form.setName,
             error: form.accountErrors.name,
             autoCapitalize: 'words',
+            autoComplete: 'off',
           },
           {
             label: content.newEmailLabel,
@@ -103,6 +108,8 @@ export function ProfileTemplate({
             error: form.accountErrors.email,
             keyboardType: 'email-address',
             autoCapitalize: 'none',
+            // Sem preenchimento automático: o navegador poria o usuário do login aqui
+            autoComplete: 'off',
           },
           ...(form.emailChanged
             ? [
@@ -114,6 +121,7 @@ export function ProfileTemplate({
                   error: form.accountErrors.emailPassword,
                   secureTextEntry: true,
                   autoCapitalize: 'none' as const,
+                  autoComplete: 'new-password' as const,
                 },
               ]
             : []),
@@ -135,6 +143,9 @@ export function ProfileTemplate({
             error: form.passwordErrors.currentPassword,
             secureTextEntry: true,
             autoCapitalize: 'none',
+            // 'new-password': o navegador não preenche a senha salva no login, que contaria como
+            // alteração e faria o voltar perguntar sem o usuário ter mexido (RN-115, RN-340)
+            autoComplete: 'new-password',
           },
           {
             label: content.newPasswordLabel,
@@ -144,6 +155,7 @@ export function ProfileTemplate({
             error: form.passwordErrors.newPassword,
             secureTextEntry: true,
             autoCapitalize: 'none',
+            autoComplete: 'new-password',
           },
           {
             label: content.confirmPasswordLabel,
@@ -153,6 +165,7 @@ export function ProfileTemplate({
             error: form.passwordErrors.confirmPassword,
             secureTextEntry: true,
             autoCapitalize: 'none',
+            autoComplete: 'new-password',
           },
         ]}
         saveLabel={content.saveLabel}
@@ -161,7 +174,7 @@ export function ProfileTemplate({
         onCancel={form.cancelPassword}
         showActions={form.passwordChanged}
       />
-      {/* TODO: bloquear os que o nível ainda não liberou (RN-094). Por enquanto, todos para teste. */}
+      {/* Os que o nível ainda não liberou ficam em cinza, sem toque (RN-094, RN-335) */}
       <ImagePickerCard
         title={content.avatarTitle}
         groups={[
@@ -170,15 +183,17 @@ export function ProfileTemplate({
         ]}
         selectedId={user.avatarId}
         onSelect={user.selectAvatar}
+        isLocked={isLocked}
         imageFill={AVATAR_TILE_FILL}
         selectedIcon={content.selectedIcon}
       />
-      {/* TODO: bloquear os que o nível ainda não liberou (RN-100). Por enquanto, todos para teste. */}
+      {/* Idem para os fundos (RN-100, RN-335) */}
       <ImagePickerCard
         title={content.backgroundTitle}
         groups={[{ options: BACKGROUNDS }]}
         selectedId={user.backgroundId}
         onSelect={user.selectBackground}
+        isLocked={isLocked}
         none={{
           label: content.noBackgroundLabel,
           icon: content.noBackgroundIcon,

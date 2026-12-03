@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { ALL_CONTENTS_ID, subjectLabel } from '@/constants/decks';
+import { ALL_CONTENTS_ID } from '@/constants/decks';
 import {
   ALL_DIFFICULTIES_ID,
   QUESTION_DIFFICULTIES,
@@ -8,9 +8,8 @@ import {
   QuestionDifficulty,
 } from '@/constants/exams';
 import { STUDY_QUANTITY_OPTIONS } from '@/constants/study';
-import { ExamDisciplineStudy, useExams } from '@/hooks/useExams';
+import { ExamDisciplineStudyChoices, useExams } from '@/hooks/useExams';
 import { useSubjects } from '@/hooks/useSubjects';
-import { shuffle } from '@/utils/shuffle';
 
 /** Campos que podem mostrar erro: os obrigatórios e a dificuldade (sem questões) */
 type Field = 'discipline' | 'quantity' | 'difficulty';
@@ -37,8 +36,8 @@ const pairKey = (disciplineId: string, contentId: string) => `${disciplineId}|${
  * Campos de Configurar Prova por Disciplina, no padrão de Configurar Deck por Disciplina: só
  * aparecem disciplinas e conteúdos com pelo menos 1 questão, considerando todas as questões do
  * sistema (das provas do usuário e das de vestibular). Disciplina e quantidade são obrigatórias;
- * conteúdo e dificuldade são opcionais (sem escolha, entram todos). O sorteio não repete questão
- * e, com menos questões do que a quantidade, entram todas.
+ * conteúdo e dificuldade são opcionais (sem escolha, entram todos). O sorteio é feito no back, sem
+ * repetir questão e, com menos questões do que a quantidade, entram todas.
  */
 export function useExamDisciplineStudyForm({
   messages,
@@ -132,12 +131,11 @@ export function useExamDisciplineStudyForm({
       clearError('quantity');
     },
     /**
-     * Confere os campos obrigatórios e mostra os erros. Com tudo certo, monta a prova
-     * temporária: as questões da disciplina (e do conteúdo e da dificuldade, se escolhidos),
-     * sorteadas sem repetir e limitadas à quantidade. Sem nenhuma questão na combinação, mostra
-     * o erro na dificuldade. Senão, devolve null.
+     * Confere os campos obrigatórios e mostra os erros. Sem nenhuma questão na combinação
+     * (disciplina, conteúdo e dificuldade), mostra o erro na dificuldade. Com tudo certo, devolve
+     * as escolhas, para o back sortear as questões; senão, devolve null.
      */
-    submit: (): ExamDisciplineStudy | null => {
+    submit: (): ExamDisciplineStudyChoices | null => {
       const nextErrors: Errors = {};
       if (!discipline) nextErrors.discipline = messages.discipline;
       if (quantity === undefined) nextErrors.quantity = messages.quantity;
@@ -157,12 +155,7 @@ export function useExamDisciplineStudyForm({
         return null;
       }
       setErrors({});
-      return {
-        // Sem conteúdo, o cabeçalho mostra só a disciplina (como no estudo dos decks)
-        // TODO: confirmar o nome da prova sem conteúdo escolhido (RN-173).
-        title: content ? subjectLabel(discipline.name, content.name) : discipline.name,
-        questions: shuffle(matching).slice(0, quantity),
-      };
+      return { disciplineId: discipline.id, contentId: content?.id, difficulty, quantity };
     },
   };
 }

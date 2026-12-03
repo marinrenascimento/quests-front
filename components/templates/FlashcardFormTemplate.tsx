@@ -53,7 +53,6 @@ export function FlashcardFormTemplate({
 }: Props) {
   const { scale } = useMockupScale(HELP_MOCKUP_WIDTH);
   const handleTabPress = useTopBarNavigation();
-  const hasDiscipline = form.disciplineId !== undefined;
   const scrollRef = useRef<ScrollView>(null);
   // Ref (e não estado): o foco só importa no momento em que o Salvar aparece
   const backFocused = useRef(false);
@@ -77,30 +76,11 @@ export function FlashcardFormTemplate({
         </BodyText>
       ) : (
         <FlashcardForm
-          discipline={{
-            label: content.disciplineLabel,
-            placeholder: content.disciplinePlaceholder,
-            options: form.disciplineOptions,
-            selectedId: form.disciplineId,
-            onSelect: form.selectDiscipline,
-            onCreate: form.createDiscipline,
-            createLabel: content.createDiscipline,
-            emptyMessage: content.noOptions,
-            error: form.errors.discipline,
-          }}
-          content={{
-            label: content.contentLabel,
-            placeholder: hasDiscipline
-              ? content.contentPlaceholder
-              : content.contentDisabledPlaceholder,
-            options: form.contentOptions,
-            selectedId: form.contentId,
-            onSelect: form.selectContent,
-            onCreate: form.createContent,
-            createLabel: content.createContent,
-            emptyMessage: content.noOptions,
-            disabled: !hasDiscipline,
-            error: form.errors.content,
+          subjects={{
+            content,
+            subjects: form.subjects,
+            disciplineError: form.errors.discipline,
+            contentError: form.errors.content,
           }}
           front={{
             label: content.frontLabel,

@@ -22,6 +22,12 @@ type Props = {
   titleLines?: number;
   /** Posição da quantidade (padrão: centralizada, como em Meus Decks) */
   countAlign?: 'center' | 'right';
+  /**
+   * 'regular': cartões das listagens. 'compact': o mesmo cartão em tamanho menor, para caber num
+   * quadrado da coluna "Acessos Recentes" da Home (baú, fontes e espaços menores; o título fica
+   * numa linha só). Padrão: 'regular'.
+   */
+  size?: 'regular' | 'compact';
 };
 
 // Mesma imagem para todos os decks (um require só, carregado uma vez)
@@ -30,25 +36,45 @@ const CHEST = require('@/assets/images/outros/bau.png');
 const CHEST_ASPECT_RATIO = 1410 / 1115;
 /** Texto da linha de descrição quando o deck não tem descrição (espaço sem quebra) */
 const NO_DESCRIPTION = ' ';
-/** Largura da imagem em relação ao cartão */
-const CHEST_WIDTH = '60%';
-
-// Medidas do mockup de Meus Decks convertidas para a escala da Help, em px
-const TITLE_GAP = 7;
-const TITLE_SIZE = 4.4;
-const TITLE_LETTER_SPACING = 0.45;
-const DESCRIPTION_GAP = 8;
-const DESCRIPTION_SIZE = 8.2;
-const DESCRIPTION_LINE_HEIGHT = 10.5;
-/** Altura de cada linha do título quando ele pode quebrar */
-const TITLE_LINE_HEIGHT = 7;
-const COUNT_GAP = 5;
-/** Espaço entre o título e a quantidade quando não há linha de descrição */
-const COUNT_GAP_NO_DESCRIPTION = 8;
-const COUNT_SIZE = 8;
-const COUNT_LINE_HEIGHT = 10;
-const COUNT_LETTER_SPACING = 1;
-const BOTTOM = 4;
+// Medidas do mockup de Meus Decks convertidas para a escala da Help, em px. 'chestWidth' é a
+// largura do baú em relação ao cartão. 'titleLineHeight' é a altura de cada linha do título
+// quando ele pode quebrar; 'countGapNoDescription', o espaço entre o título e a quantidade
+// quando não há linha de descrição.
+const METRICS = {
+  regular: {
+    chestWidth: '60%',
+    titleGap: 7,
+    titleSize: 4.4,
+    titleLetterSpacing: 0.45,
+    titleLineHeight: 7,
+    descriptionGap: 8,
+    descriptionSize: 8.2,
+    descriptionLineHeight: 10.5,
+    countGap: 5,
+    countGapNoDescription: 8,
+    countSize: 8,
+    countLineHeight: 10,
+    countLetterSpacing: 1,
+    bottom: 4,
+  },
+  // Cabe num quadrado de 74,5px do mockup da Home (cerca de 65px úteis na escala da Help)
+  compact: {
+    chestWidth: '46%',
+    titleGap: 4,
+    titleSize: 4,
+    titleLetterSpacing: 0.3,
+    titleLineHeight: 6,
+    descriptionGap: 3,
+    descriptionSize: 6.4,
+    descriptionLineHeight: 8.5,
+    countGap: 3,
+    countGapNoDescription: 5,
+    countSize: 6,
+    countLineHeight: 8,
+    countLetterSpacing: 0.5,
+    bottom: 0,
+  },
+} as const;
 
 /**
  * Conteúdo do cartão com baú (um deck em Meus Decks, uma prova em Minhas Provas): baú no topo,
@@ -62,29 +88,35 @@ export function DeckSummary({
   countLabel,
   titleLines = 1,
   countAlign = 'center',
+  size = 'regular',
 }: Props) {
   const { scale } = useMockupScale(HELP_MOCKUP_WIDTH);
+  const metrics = METRICS[size];
   const multilineTitle = titleLines > 1;
   const hasDescription = description !== undefined;
-  const titleSize = scale(TITLE_SIZE);
-  const titleLineHeight = scale(TITLE_LINE_HEIGHT);
+  const titleSize = scale(metrics.titleSize);
+  const titleLineHeight = scale(metrics.titleLineHeight);
 
   const titleText = (
     <PixelText
       size={titleSize}
-      letterSpacing={scale(TITLE_LETTER_SPACING)}
+      letterSpacing={scale(metrics.titleLetterSpacing)}
       color={Palette.forest}
       numberOfLines={titleLines}
       lineHeight={multilineTitle ? titleLineHeight : undefined}
-      style={multilineTitle ? styles.centered : [styles.centered, { marginTop: scale(TITLE_GAP) }]}>
+      style={
+        multilineTitle
+          ? styles.centered
+          : [styles.centered, { marginTop: scale(metrics.titleGap) }]
+      }>
       {title}
     </PixelText>
   );
 
   return (
-    <View style={[styles.container, { paddingBottom: scale(BOTTOM) }]}>
+    <View style={[styles.container, { paddingBottom: scale(metrics.bottom) }]}>
       {/* A caixa define o tamanho (60% da largura, proporção do arquivo); a imagem só preenche */}
-      <View style={styles.chestBox}>
+      <View style={[styles.chestBox, { width: metrics.chestWidth }]}>
         {/* Decorativo: o cartão já tem o rótulo para o leitor de tela */}
         <Image source={CHEST} resizeMode="contain" accessible={false} style={styles.chest} />
       </View>
@@ -95,7 +127,7 @@ export function DeckSummary({
           style={[
             styles.titleBox,
             {
-              marginTop: scale(TITLE_GAP),
+              marginTop: scale(metrics.titleGap),
               minHeight: (titleLines - 1) * titleLineHeight + titleSize,
             },
           ]}>
@@ -106,10 +138,10 @@ export function DeckSummary({
       )}
       {hasDescription ? (
         <BodyText
-          size={scale(DESCRIPTION_SIZE)}
-          lineHeight={scale(DESCRIPTION_LINE_HEIGHT)}
+          size={scale(metrics.descriptionSize)}
+          lineHeight={scale(metrics.descriptionLineHeight)}
           numberOfLines={1}
-          style={[styles.description, { marginTop: scale(DESCRIPTION_GAP) }]}>
+          style={[styles.description, { marginTop: scale(metrics.descriptionGap) }]}>
           {/* Descrição vazia (é opcional no cadastro): espaço sem quebra, para a linha continuar
               ocupando a altura e o cartão ficar do mesmo tamanho dos outros */}
           {description || NO_DESCRIPTION}
@@ -122,10 +154,10 @@ export function DeckSummary({
           styles.count,
           countAlign === 'right' && styles.countRight,
           {
-            marginTop: scale(hasDescription ? COUNT_GAP : COUNT_GAP_NO_DESCRIPTION),
-            fontSize: scale(COUNT_SIZE),
-            lineHeight: scale(COUNT_LINE_HEIGHT),
-            letterSpacing: scale(COUNT_LETTER_SPACING),
+            marginTop: scale(hasDescription ? metrics.countGap : metrics.countGapNoDescription),
+            fontSize: scale(metrics.countSize),
+            lineHeight: scale(metrics.countLineHeight),
+            letterSpacing: scale(metrics.countLetterSpacing),
           },
         ]}>
         {countLabel}
@@ -139,7 +171,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   chestBox: {
-    width: CHEST_WIDTH,
     aspectRatio: CHEST_ASPECT_RATIO,
   },
   chest: {

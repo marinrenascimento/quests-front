@@ -24,7 +24,7 @@ export default function StudyScreen() {
   const { decks, saveCardDifficulty } = useDecks();
   const deck = decks.find((item) => item.id === deckId);
   // Fila montada pelo back uma vez, ao abrir (RN-171): o que for marcado agora só muda as
-  // próximas revisões. Abrir a revisão conta como acesso recente (RN-117).
+  // próximas revisões. Cada card respondido leva o deck ao topo dos acessos recentes (RN-117).
   const review = useApiQuery<{ queue: ApiCard[] }>(deck ? `/decks/${deck.id}/review` : null);
   const queue = useMemo(() => review.data?.queue.map(toDeckCard) ?? null, [review.data]);
   const [confirmVisible, setConfirmVisible] = useState(false);

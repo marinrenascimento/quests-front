@@ -9,10 +9,7 @@ import { FormActions } from '@/components/molecules/FormActions';
 import { FormField } from '@/components/molecules/FormField';
 import { InfoCard } from '@/components/molecules/InfoCard';
 import { QuestionDifficultyPicker } from '@/components/molecules/QuestionDifficultyPicker';
-import {
-  SearchSelectField,
-  SearchSelectFieldProps,
-} from '@/components/molecules/SearchSelectField';
+import { SubjectFields } from '@/components/organisms/SubjectFields';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
 
 type TextField = {
@@ -28,9 +25,8 @@ type TextField = {
 export type AlternativeItem = ComponentProps<typeof AlternativeEditor> & { id: string };
 
 type Props = {
-  /** Campos de seleção com pesquisa e criação (o mesmo catálogo dos cards) */
-  discipline: SearchSelectFieldProps;
-  content: SearchSelectFieldProps;
+  /** Disciplina e conteúdo (seleção com pesquisa e criação, o mesmo componente nos cards e nas questões) */
+  subjects: ComponentProps<typeof SubjectFields>;
   /** Campo de uma linha */
   title: TextField;
   /** Campo de várias linhas */
@@ -66,8 +62,7 @@ const EMPTY_PADDING = 20;
  * (FormActions). Valores, erros, visibilidade e ações vêm por props.
  */
 export function QuestionForm({
-  discipline,
-  content,
+  subjects,
   title,
   statement,
   difficulty,
@@ -84,10 +79,7 @@ export function QuestionForm({
 
   return (
     <View>
-      <SearchSelectField {...discipline} />
-      <View style={fieldGap}>
-        <SearchSelectField {...content} />
-      </View>
+      <SubjectFields {...subjects} />
       <View style={fieldGap}>
         <FormField
           variant="outlined"

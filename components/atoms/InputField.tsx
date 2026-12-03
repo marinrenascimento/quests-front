@@ -1,3 +1,4 @@
+import { Ref } from 'react';
 import { StyleSheet, TextInput, TextInputProps } from 'react-native';
 
 import { FontFamily, Palette } from '@/constants/theme';
@@ -10,11 +11,14 @@ type Props = TextInputProps & {
    */
   variant?: 'filled' | 'outlined';
   hasError?: boolean;
+  /** Referência do campo (ex.: tirar o foco depois de escolher uma opção) */
+  ref?: Ref<TextInput>;
 };
 
-export function InputField({ variant = 'filled', hasError = false, style, ...rest }: Props) {
+export function InputField({ variant = 'filled', hasError = false, style, ref, ...rest }: Props) {
   return (
     <TextInput
+      ref={ref}
       placeholderTextColor={Palette.placeholder}
       style={[
         styles.base,

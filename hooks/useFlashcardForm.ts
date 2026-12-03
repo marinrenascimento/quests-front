@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { LinkedCard } from '@/constants/decks';
-import { useSubjects } from '@/hooks/useSubjects';
+import { useSubjectFields } from '@/hooks/useSubjectFields';
 
 type Field = 'discipline' | 'content' | 'front' | 'back';
 type Errors = Partial<Record<Field, string>>;
@@ -25,27 +25,27 @@ type Options = {
   initialValues?: FlashcardInitialValues;
 };
 
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'pt-BR');
-
 /**
  * Campos do Novo Flashcard e do Editar Flashcard em estado local, com o padrão de validação do
  * cadastro de usuário: os erros de obrigatório só aparecem ao salvar e somem quando o campo é
- * preenchido de novo. Disciplinas e conteúdos vêm do SubjectsProvider (o mock + os criados na
- * hora, o mesmo catálogo das questões). O conteúdo depende da disciplina: lista só os dela e é limpo quando a disciplina
- * muda. A visibilidade dos botões é decidida aqui (showCancel e showSave).
+ * preenchido de novo. Disciplina e conteúdo ficam no useSubjectFields (o mesmo das questões):
+ * o conteúdo depende da disciplina, lista só os dela e é limpo quando a disciplina muda. A
+ * visibilidade dos botões é decidida aqui (showCancel e showSave).
  */
 export function useFlashcardForm({ requiredMessages, initialValues }: Options) {
-  const { disciplines, contents, addDiscipline, addContent } = useSubjects();
   // Valores originais da edição, congelados na abertura da tela (base da comparação)
   const [original] = useState(initialValues);
-  const [disciplineId, setDisciplineId] = useState<string | undefined>(original?.disciplineId);
-  const [contentId, setContentId] = useState<string | undefined>(original?.contentId);
+  // Disciplina e conteúdo: as mesmas regras e o mesmo componente nos cards e nas questões
+  const subjects = useSubjectFields({
+    initialDisciplineId: original?.disciplineId,
+    initialContentId: original?.contentId,
+    onSelect: (field) => clearError(field),
+  });
+  const { disciplineId, contentId, discipline, content } = subjects;
   const [front, setFrontValue] = useState(original?.front ?? '');
   const [back, setBackValue] = useState(original?.back ?? '');
   const [errors, setErrors] = useState<Errors>({});
 
-  const discipline = disciplines.find((item) => item.id === disciplineId);
-  const content = contents.find((item) => item.id === contentId);
   const filled = front.trim() !== '' && back.trim() !== '';
   // Edição: alteração real em algum campo (textos comparados sem os espaços das pontas)
   const changed =
@@ -59,30 +59,9 @@ export function useFlashcardForm({ requiredMessages, initialValues }: Options) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
   }
 
-  function selectDiscipline(id: string) {
-    if (id !== disciplineId) {
-      setContentId(undefined);
-    }
-    setDisciplineId(id);
-    clearError('discipline');
-  }
-
-  function selectContent(id: string) {
-    setContentId(id);
-    clearError('content');
-  }
-
   return {
-    disciplineOptions: [...disciplines]
-      .sort(byName)
-      .map((item) => ({ id: item.id, label: item.name })),
-    /** Vazio enquanto nenhuma disciplina foi escolhida */
-    contentOptions: contents
-      .filter((item) => item.disciplineId === disciplineId)
-      .sort(byName)
-      .map((item) => ({ id: item.id, label: item.name })),
-    disciplineId,
-    contentId,
+    /** Disciplina e conteúdo (SubjectFields) */
+    subjects,
     front,
     back,
     errors,
@@ -102,21 +81,6 @@ export function useFlashcardForm({ requiredMessages, initialValues }: Options) {
      * real em algum campo.
      */
     hasChanges: original ? changed : front.trim() !== '' || back.trim() !== '',
-    selectDiscipline,
-    selectContent,
-    // Criada no catálogo do back; com erro, o aviso aparece e nada é selecionado
-    createDiscipline: async (name: string) => {
-      const discipline = await addDiscipline(name);
-      if (discipline) selectDiscipline(discipline.id);
-    },
-    /** Vincula o conteúdo novo à disciplina escolhida (sem disciplina, não faz nada) */
-    createContent: (name: string) => {
-      if (disciplineId) {
-        addContent(disciplineId, name).then((content) => {
-          if (content) selectContent(content.id);
-        });
-      }
-    },
     setFront: (text: string) => {
       setFrontValue(text);
       clearError('front');

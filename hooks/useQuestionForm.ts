@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Alternative, QuestionDifficulty, QuestionValues } from '@/constants/exams';
-import { useSubjects } from '@/hooks/useSubjects';
+import { useSubjectFields } from '@/hooks/useSubjectFields';
 
 type Field = 'discipline' | 'content' | 'title' | 'statement' | 'difficulty';
 type Errors = Partial<Record<Field, string>>;
@@ -15,8 +15,6 @@ type Options = {
   /** Edição: os campos começam com os valores da questão. Sem eles, é uma criação (tudo vazio). */
   initialValues?: QuestionValues;
 };
-
-const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'pt-BR');
 
 /** Edição: alguma alternativa diferente da original (textos sem os espaços das pontas) */
 function alternativesChanged(current: Alternative[], original: Alternative[]): boolean {
@@ -36,17 +34,21 @@ function alternativesChanged(current: Alternative[], original: Alternative[]): b
 /**
  * Campos do Adicionar Questão e do Editar Questão em estado local, no padrão do Novo Flashcard:
  * os erros de obrigatório só aparecem ao salvar e somem quando o campo é preenchido de novo.
- * Disciplina e conteúdo vêm do SubjectsProvider (o mesmo catálogo dos cards, com busca e
- * criação); o conteúdo depende da disciplina e é limpo quando ela muda. Alternativas: quantas o
+ * Disciplina e conteúdo ficam no useSubjectFields (o mesmo dos cards, com busca e criação); o
+ * conteúdo depende da disciplina e é limpo quando ela muda. Alternativas: quantas o
  * usuário quiser, identificadas pela posição (A, B, C...), com exatamente uma correta (marcar
  * outra desmarca a anterior). O Salvar só aparece quando existe uma alternativa correta.
  */
 export function useQuestionForm({ requiredMessages, initialValues }: Options) {
-  const { disciplines, contents, addDiscipline, addContent } = useSubjects();
   // Valores originais da edição, congelados na abertura da tela (base da comparação)
   const [original] = useState(initialValues);
-  const [disciplineId, setDisciplineId] = useState<string | undefined>(original?.disciplineId);
-  const [contentId, setContentId] = useState<string | undefined>(original?.contentId);
+  // Disciplina e conteúdo: as mesmas regras e o mesmo componente nos cards e nas questões
+  const subjects = useSubjectFields({
+    initialDisciplineId: original?.disciplineId,
+    initialContentId: original?.contentId,
+    onSelect: (field) => clearError(field),
+  });
+  const { disciplineId, contentId, discipline, content } = subjects;
   const [title, setTitleValue] = useState(original?.title ?? '');
   const [statement, setStatementValue] = useState(original?.statement ?? '');
   const [difficulty, setDifficulty] = useState<QuestionDifficulty | undefined>(
@@ -57,8 +59,6 @@ export function useQuestionForm({ requiredMessages, initialValues }: Options) {
   /** Erro de cada alternativa sem texto, pelo id dela */
   const [alternativeErrors, setAlternativeErrors] = useState<Record<string, string>>({});
 
-  const discipline = disciplines.find((item) => item.id === disciplineId);
-  const content = contents.find((item) => item.id === contentId);
   const hasCorrect = alternatives.some((item) => item.correct);
   // Edição: alteração real em algum campo (textos comparados sem os espaços das pontas)
   const changed =
@@ -85,30 +85,9 @@ export function useQuestionForm({ requiredMessages, initialValues }: Options) {
     });
   }
 
-  function selectDiscipline(id: string) {
-    if (id !== disciplineId) {
-      setContentId(undefined);
-    }
-    setDisciplineId(id);
-    clearError('discipline');
-  }
-
-  function selectContent(id: string) {
-    setContentId(id);
-    clearError('content');
-  }
-
   return {
-    disciplineOptions: [...disciplines]
-      .sort(byName)
-      .map((item) => ({ id: item.id, label: item.name })),
-    /** Vazio enquanto nenhuma disciplina foi escolhida */
-    contentOptions: contents
-      .filter((item) => item.disciplineId === disciplineId)
-      .sort(byName)
-      .map((item) => ({ id: item.id, label: item.name })),
-    disciplineId,
-    contentId,
+    /** Disciplina e conteúdo (SubjectFields) */
+    subjects,
     title,
     statement,
     difficulty,
@@ -129,21 +108,6 @@ export function useQuestionForm({ requiredMessages, initialValues }: Options) {
       : title.trim() !== '' ||
         statement.trim() !== '' ||
         alternatives.some((item) => item.text.trim() !== ''),
-    selectDiscipline,
-    selectContent,
-    // Criada no catálogo do back; com erro, o aviso aparece e nada é selecionado
-    createDiscipline: async (name: string) => {
-      const discipline = await addDiscipline(name);
-      if (discipline) selectDiscipline(discipline.id);
-    },
-    /** Vincula o conteúdo novo à disciplina escolhida (sem disciplina, não faz nada) */
-    createContent: (name: string) => {
-      if (disciplineId) {
-        addContent(disciplineId, name).then((content) => {
-          if (content) selectContent(content.id);
-        });
-      }
-    },
     setTitle: (text: string) => {
       setTitleValue(text);
       clearError('title');

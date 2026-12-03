@@ -45,7 +45,6 @@ export function QuestionFormTemplate({
 }: Props) {
   const { scale } = useMockupScale(HELP_MOCKUP_WIDTH);
   const handleTabPress = useTopBarNavigation();
-  const hasDiscipline = form.disciplineId !== undefined;
 
   return (
     <HelpLayout
@@ -58,30 +57,11 @@ export function QuestionFormTemplate({
         </BodyText>
       ) : (
         <QuestionForm
-          discipline={{
-            label: content.disciplineLabel,
-            placeholder: content.disciplinePlaceholder,
-            options: form.disciplineOptions,
-            selectedId: form.disciplineId,
-            onSelect: form.selectDiscipline,
-            onCreate: form.createDiscipline,
-            createLabel: content.createDiscipline,
-            emptyMessage: content.noOptions,
-            error: form.errors.discipline,
-          }}
-          content={{
-            label: content.contentLabel,
-            placeholder: hasDiscipline
-              ? content.contentPlaceholder
-              : content.contentDisabledPlaceholder,
-            options: form.contentOptions,
-            selectedId: form.contentId,
-            onSelect: form.selectContent,
-            onCreate: form.createContent,
-            createLabel: content.createContent,
-            emptyMessage: content.noOptions,
-            disabled: !hasDiscipline,
-            error: form.errors.content,
+          subjects={{
+            content,
+            subjects: form.subjects,
+            disciplineError: form.errors.discipline,
+            contentError: form.errors.content,
           }}
           title={{
             label: content.titleLabel,

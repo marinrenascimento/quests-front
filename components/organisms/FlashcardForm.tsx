@@ -1,11 +1,9 @@
+import { ComponentProps } from 'react';
 import { View } from 'react-native';
 
 import { FormActions } from '@/components/molecules/FormActions';
 import { FormField } from '@/components/molecules/FormField';
-import {
-  SearchSelectField,
-  SearchSelectFieldProps,
-} from '@/components/molecules/SearchSelectField';
+import { SubjectFields } from '@/components/organisms/SubjectFields';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
 
 type TextField = {
@@ -21,9 +19,8 @@ type TextField = {
 };
 
 type Props = {
-  /** Campos de seleção com pesquisa e criação */
-  discipline: SearchSelectFieldProps;
-  content: SearchSelectFieldProps;
+  /** Disciplina e conteúdo (seleção com pesquisa e criação, o mesmo componente nos cards e nas questões) */
+  subjects: ComponentProps<typeof SubjectFields>;
   /** Campos de várias linhas */
   front: TextField;
   back: TextField;
@@ -51,8 +48,7 @@ const BUTTONS_TOP = 20;
  * Valores, erros, visibilidade e ações vêm por props.
  */
 export function FlashcardForm({
-  discipline,
-  content,
+  subjects,
   front,
   back,
   saveLabel,
@@ -67,10 +63,7 @@ export function FlashcardForm({
 
   return (
     <View>
-      <SearchSelectField {...discipline} />
-      <View style={fieldGap}>
-        <SearchSelectField {...content} />
-      </View>
+      <SubjectFields {...subjects} />
       <View style={fieldGap}>
         <FormField
           variant="outlined"

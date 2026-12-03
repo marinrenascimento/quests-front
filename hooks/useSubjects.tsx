@@ -12,7 +12,7 @@ import {
 import { Discipline, DisciplineContent } from '@/constants/decks';
 import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { useUser } from '@/hooks/useUser';
-import { apiRequest } from '@/utils/api';
+import { ApiError, apiRequest } from '@/utils/api';
 import { normalizeSearch } from '@/utils/normalizeSearch';
 
 type Subjects = {
@@ -21,11 +21,12 @@ type Subjects = {
   contents: DisciplineContent[];
   /**
    * Criam no back com o nome digitado e devolvem o item, para já selecioná-lo. Se já existir um
-   * com o mesmo nome (sem contar acentos e maiúsculas, RN-045), devolvem o que existe. Com
-   * erro, mostram o aviso e devolvem null.
+   * com o mesmo nome (sem contar acentos e maiúsculas, RN-045), devolvem o que existe, mesmo que
+   * outra pessoa o tenha criado depois que a lista foi carregada. Com erro, rejeitam com um
+   * ApiError cuja mensagem é a do campo (para o campo mostrar), sem abrir o aviso.
    */
-  addDiscipline: (name: string) => Promise<Discipline | null>;
-  addContent: (disciplineId: string, name: string) => Promise<DisciplineContent | null>;
+  addDiscipline: (name: string) => Promise<Discipline>;
+  addContent: (disciplineId: string, name: string) => Promise<DisciplineContent>;
 };
 
 const SubjectsContext = createContext<Subjects | null>(null);
@@ -33,6 +34,20 @@ const SubjectsContext = createContext<Subjects | null>(null);
 type Named = { id: string; name: string };
 
 const sameName = (a: string, b: string) => normalizeSearch(a) === normalizeSearch(b);
+
+/** Status do back quando o nome já existe no catálogo */
+const CONFLICT = 409;
+
+/**
+ * Erro da criação com a mensagem do campo nome, quando o back manda uma (ex.: "Informe a
+ * Disciplina."), em vez da mensagem geral
+ */
+function fieldError(err: unknown): unknown {
+  if (err instanceof ApiError && err.fields.name) {
+    return new ApiError(err.status, err.code, err.fields.name, err.fields);
+  }
+  return err;
+}
 
 type Props = {
   children: ReactNode;
@@ -81,20 +96,33 @@ export function SubjectsProvider({ children }: Props) {
     async (disciplineName: string) => {
       const existing = latest.current.disciplines.find((item) => sameName(item.name, disciplineName));
       if (existing) return existing;
+      let discipline: Named;
       try {
-        const discipline = await apiRequest<Named>('/subjects', {
+        discipline = await apiRequest<Named>('/subjects', {
           method: 'POST',
           body: { name: disciplineName },
           token,
         });
-        setDisciplines((prev) => [...prev, discipline]);
-        return discipline;
       } catch (err) {
-        showError(err);
-        return null;
+        // Criada por outra pessoa depois que a lista foi carregada: usa a que já existe
+        const found =
+          err instanceof ApiError && err.status === CONFLICT
+            ? await apiRequest<{ items: Named[] }>(
+                `/subjects?search=${encodeURIComponent(disciplineName)}`,
+                { token },
+              )
+                .then(({ items }) => items.find((item) => sameName(item.name, disciplineName)))
+                .catch(() => undefined)
+            : undefined;
+        if (!found) throw fieldError(err);
+        discipline = found;
       }
+      setDisciplines((prev) =>
+        prev.some((item) => item.id === discipline.id) ? prev : [...prev, discipline],
+      );
+      return discipline;
     },
-    [token, showError],
+    [token],
   );
 
   const addContent = useCallback(
@@ -103,21 +131,35 @@ export function SubjectsProvider({ children }: Props) {
         (item) => item.disciplineId === disciplineId && sameName(item.name, contentName),
       );
       if (existing) return existing;
+      const path = `/subjects/${disciplineId}/topics`;
+      let topic: Named;
       try {
-        const topic = await apiRequest<Named>(`/subjects/${disciplineId}/topics`, {
+        topic = await apiRequest<Named>(path, {
           method: 'POST',
           body: { name: contentName },
           token,
         });
-        const content = { ...topic, disciplineId };
-        setContents((prev) => [...prev, content]);
-        return content;
       } catch (err) {
-        showError(err);
-        return null;
+        // Criado por outra pessoa depois que a lista foi carregada: usa o que já existe
+        const found =
+          err instanceof ApiError && err.status === CONFLICT
+            ? await apiRequest<{ items: Named[] }>(
+                `${path}?search=${encodeURIComponent(contentName)}`,
+                { token },
+              )
+                .then(({ items }) => items.find((item) => sameName(item.name, contentName)))
+                .catch(() => undefined)
+            : undefined;
+        if (!found) throw fieldError(err);
+        topic = found;
       }
+      const content = { ...topic, disciplineId };
+      setContents((prev) =>
+        prev.some((item) => item.id === content.id) ? prev : [...prev, content],
+      );
+      return content;
     },
-    [token, showError],
+    [token],
   );
 
   const value = useMemo(

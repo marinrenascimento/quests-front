@@ -135,9 +135,13 @@ export function useWordSearchGame(
     return initialWordSearchState(puzzle, queue);
   });
   const { phase, queue, missCells } = state;
-  // Respostas achadas desde o começo: a cada caça-palavras completo, fecha uma partida
+  // Respostas achadas desde o começo: a cada caça-palavras completo, fecha uma partida.
+  // Ao completar, `completed` já conta as 5 respostas daquele caça-palavras, então as achadas
+  // (que continuam na tela durante o aviso) ficam de fora. Senão o total pularia de 4 para 10
+  // (2 partidas e 2 registros de uma vez) e cairia para 5 no próximo caça-palavras.
   const matches = useGameMatches(
-    state.completed * WORD_SEARCH_CONFIG.questionsPerPuzzle + state.foundLetters.length,
+    state.completed * WORD_SEARCH_CONFIG.questionsPerPuzzle +
+      (phase === 'completed' ? 0 : state.foundLetters.length),
     WORD_SEARCH_CONFIG.questionsPerPuzzle,
     { gameId: 'mago-da-ciencia', difficulty, startMatch },
   );

@@ -66,7 +66,8 @@ Vale para os 3 jogos (RN-313). No Elfo e no Goblin, a partida tem 6 acertos; no 
 - "Jogar" no fim de jogo zera `score`, mas não a partida: o hook guarda as partidas completas antes do recomeço (`earlierMatches`), e o jogador recomeça do início da partida em que estava. Os pontos já ganhos ficam.
 - **Sem repetir na partida (RN-371):** cada reducer guarda os itens que já apareceram na partida atual (`matchTexts` no Elfo, `matchWords` no Goblin) e os zera ao completar a partida. Quando a fila do nível acaba, a lista nova vem do `freshQueue`, com esses itens no fim. No Mago, as 5 perguntas de um caça-palavras já são sempre diferentes (`takeQuestions`).
 - Para mudar a quantidade de acertos ou de pontos por partida, use `GAME_MATCH_CONFIG` em `constants/games.ts`. No Mago da Ciência, a partida é o caça-palavras: a quantidade vem de `WORD_SEARCH_CONFIG.questionsPerPuzzle`.
-- O Mago da Ciência não guarda um `score` à parte: ele passa `completed × 5 + respostas achadas` ao `useGameMatches`. Ao achar a 5ª resposta, a partida sobe e a contagem volta para 0/5 enquanto o aviso ainda está na tela, como no 6º acerto dos outros jogos.
+- O Mago da Ciência não guarda um `score` à parte: ele passa `completed × 5 + respostas achadas` ao `useGameMatches`, mas, na fase `'completed'`, sem as respostas achadas, porque `completed` já conta as 5 daquele caça-palavras. Ao achar a 5ª resposta, a partida sobe e a contagem volta para 0/5 enquanto o aviso ainda está na tela, como no 6º acerto dos outros jogos.
+- **O `score` passado ao `useGameMatches` só pode subir de 1 em 1 e só pode cair no recomeço.** Se ele pular uma partida inteira, o hook registra 2 partidas (2 POSTs); se cair, o hook entende que foi um recomeço e soma as partidas de antes de novo. Foi o que acontecia no Mago quando as 5 respostas e o caça-palavras completo contavam juntos: o total ia de 4 para 10 e, no próximo caça-palavras, caía para 5.
 
 ## Elfo Matemático
 

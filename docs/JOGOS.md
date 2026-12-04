@@ -2,15 +2,17 @@
 
 Guia para quem vai mexer na tela Jogos ou acrescentar um jogo. O que cada tela **deve fazer** está em `REGRAS_DE_NEGOCIO.md`, seções 13 e 14 (RN-270 em diante). Este arquivo explica **como o código faz**.
 
-Hoje o app joga só com os dados dele: as listas em `constants/` e os pontos somados em memória pelo `useGameMatches`. O back já tem o que a integração vai usar (README do back e `docs/RASCUNHO_BACKEND.md`, seção 7.8):
+O conteúdo dos 3 jogos e a partida em que cada jogador parou ficam no back:
 
-| Rota do back | Troca no app |
-|--------------|--------------|
-| `POST /game-matches` `{ gameId, difficulty }` | O `addCoins` do `useGameMatches`: cada partida completa registra 1 ponto. |
-| `GET /games/spelling/words?difficulty=` | `MOCK_SPELLING_WORDS[dificuldade]`, no mesmo formato (`correct`, `shown`, `wrong`, `meaning`). |
-| `GET /games/word-search/questions?difficulty=` | `MOCK_WORD_SEARCH_QUESTIONS[dificuldade]`, no mesmo formato (`subject`, `question`, `answer`). |
+| Rota do back | Uso no app |
+|--------------|------------|
+| `GET /games/math/exercises?difficulty=` | Exercícios do Elfo Matemático do nível (`text`, `answer`). O app monta as opções de resposta. |
+| `GET /games/spelling/words?difficulty=` | Palavras do Goblin Ortográfico do nível (`correct`, `shown`, `wrong`, `meaning`). |
+| `GET /games/word-search/questions?difficulty=` | Perguntas do Mago da Ciência do nível (`subject`, `question`, `answer`). |
+| `GET /games/progress` | A partida em que o jogador está em cada jogo (RN-370), lida pelo `useGameProgress`. |
+| `POST /game-matches` `{ gameId, difficulty }` | Cada partida completa: dá 1 ponto e leva o jogador à próxima partida daquele jogo. Chamada pelo `useGameMatches`. |
 
-As listas do back são uma cópia das do app, feita pelo seed (`src/seeders/data/games.json`). Enquanto o app não chamar a API, uma palavra ou pergunta nova precisa entrar nos dois lugares. As equações do Elfo Matemático continuam sendo sorteadas no app.
+O conteúdo fica num arquivo só, `src/seeders/data/games.json` do back, que o seed põe no banco. O teste `tests/unit/gameContent.test.js` do back confere o arquivo inteiro (respostas das contas, palavras e perguntas repetidas, tamanho das respostas). Para acrescentar itens, veja "Como acrescentar" em cada jogo.
 
 ## Telas
 
@@ -46,7 +48,9 @@ A pilha fica em `app/(tabs)/jogos/_layout.tsx`, e a aba é registrada em `app/(t
 | `components/molecules/GameInfoPanel.tsx` | O retângulo verde abaixo do quadrado grande: título e descrição do jogo. |
 | `components/molecules/GameIconButton.tsx` | Um ícone: o toque leva o quadrado grande até o jogo. |
 | `components/atoms/GameSceneImage.tsx` | Um quadrado com o cenário e o personagem por cima. Usa o `expo-image`, porque os cenários são PNGs grandes. |
-| `hooks/useGameMatches.ts` | Partidas: calcula a partida atual a partir dos acertos e soma os pontos às moedas do usuário. |
+| `hooks/useGameMatches.ts` | Partidas: calcula a partida atual a partir da partida salva e dos acertos, e soma os pontos às moedas do usuário. |
+| `hooks/useGameProgress.ts` | Busca no back a partida em que o jogador parou naquele jogo. |
+| `utils/gameQueue.ts` | `freshQueue`: a lista do nível em ordem aleatória, com os itens já usados na partida atual no fim. |
 | `components/molecules/GameStatusBar.tsx` | A barra do topo do jogo: "Sair", vidas (opcional), número da partida (opcional) e contagem. |
 | `components/molecules/GameAnswerButton.tsx` | Um botão de resposta. `textVariant` escolhe a fonte: `pixel` para números e `word` para palavras. |
 | `components/atoms/LivesIndicator.tsx` | Os corações. |
@@ -56,9 +60,11 @@ A pilha fica em `app/(tabs)/jogos/_layout.tsx`, e a aba é registrada em `app/(t
 
 Vale para os 3 jogos (RN-313). No Elfo e no Goblin, a partida tem 6 acertos; no Mago da Ciência, cada caça-palavras é uma partida, com 5 respostas.
 
-- O reducer de cada jogo só conta os acertos em `score`. Quem transforma isso em partida é o `useGameMatches(score, itemsPerMatch)`: `match` é a partida atual, começando em 1; `matchProgress` são os acertos nela; e `pointsEarned`, os pontos ganhos desde o começo do jogo.
-- Ao completar uma partida, o hook chama `addCoins` do `useUser`. Uma ref guarda as partidas já pagas, para os pontos não serem dados duas vezes.
-- "Jogar" no fim de jogo zera `score` e, com ele, as partidas. Os pontos já ganhos ficam.
+- O reducer de cada jogo só conta os acertos em `score`. Quem transforma isso em partida é o `useGameMatches(score, itemsPerMatch, { gameId, difficulty, startMatch })`: `match` é a partida atual; `matchProgress` são os acertos nela; e `pointsEarned`, os pontos ganhos desde o último recomeço.
+- **Partida salva (RN-370):** a tela da partida busca no back a partida em que o jogador parou (`useGameProgress`) e só aparece quando ela chega. O jogo começa nela (`startMatch`), do início. Só o número fica salvo: o andamento dentro da partida (monstros, palavras, respostas) se perde ao sair. A partida é uma por jogo, a mesma nos 3 níveis.
+- Ao completar uma partida, o hook chama `POST /game-matches`, que dá o ponto e sobe a partida salva no back, na mesma transação. Uma ref guarda as partidas já registradas, para não registrar duas vezes.
+- "Jogar" no fim de jogo zera `score`, mas não a partida: o hook guarda as partidas completas antes do recomeço (`earlierMatches`), e o jogador recomeça do início da partida em que estava. Os pontos já ganhos ficam.
+- **Sem repetir na partida (RN-371):** cada reducer guarda os itens que já apareceram na partida atual (`matchTexts` no Elfo, `matchWords` no Goblin) e os zera ao completar a partida. Quando a fila do nível acaba, a lista nova vem do `freshQueue`, com esses itens no fim. No Mago, as 5 perguntas de um caça-palavras já são sempre diferentes (`takeQuestions`).
 - Para mudar a quantidade de acertos ou de pontos por partida, use `GAME_MATCH_CONFIG` em `constants/games.ts`. No Mago da Ciência, a partida é o caça-palavras: a quantidade vem de `WORD_SEARCH_CONFIG.questionsPerPuzzle`.
 - O Mago da Ciência não guarda um `score` à parte: ele passa `completed × 5 + respostas achadas` ao `useGameMatches`. Ao achar a 5ª resposta, a partida sobe e a contagem volta para 0/5 enquanto o aviso ainda está na tela, como no 6º acerto dos outros jogos.
 
@@ -68,8 +74,8 @@ Vale para os 3 jogos (RN-313). No Elfo e no Goblin, a partida tem 6 acertos; no 
 
 | Arquivo | O que faz |
 |---------|-----------|
-| `utils/mathEquation.ts` | Sorteia a equação de cada nível e as 3 respostas. Sem React. |
-| `hooks/useMathGame.ts` | Regras da partida: vidas, contagem, resposta certa ou errada, próximo monstro. O `mathGameReducer` não tem nada de tela. |
+| `utils/mathEquation.ts` | Embaralha os exercícios do nível (vindos do back) e monta as 3 respostas de cada um. Sem React. |
+| `hooks/useMathGame.ts` | Regras da partida: vidas, contagem, resposta certa ou errada, próximo monstro e a fila de equações. O `mathGameReducer` não tem nada de tela. |
 | `hooks/useMonsterWalk.ts` | Animação do monstro: caminhar, parar, retomar, aparecer, pular quando é atingido e sumir. |
 | `hooks/useArrowShot.ts` | Voo da flecha, do arco do elfo até o monstro, a cada resposta. |
 | `hooks/useHop.ts` | O pulo (`hopAnimation`), usado pelo monstro atingido, e o `useHop`, que faz o elfo pular a cada vida perdida. |
@@ -121,11 +127,23 @@ A **animação é quem decide** que o monstro chegou: não existe um segundo cro
 | Quero mudar | Onde |
 |-------------|------|
 | Vidas, tempo do monstro, voo da flecha e duração dos pulos | `MATH_GAME_CONFIG` em `constants/games.ts` |
-| Tipos de equação de um nível | `easy`, `medium` e `hard` em `utils/mathEquation.ts` (o `medium` monta a conta com `mediumTerm`, e o `hard` sorteia entre `firstDegree`, `power` e `root`), e o `hint` do nível em `MATH_DIFFICULTY_OPTIONS` |
-| Bases das potências e das raízes | `power` e `root` em `utils/mathEquation.ts` |
+| Exercícios de um nível | `mathExercises` em `src/seeders/data/games.json` do back (veja "Como acrescentar exercícios"), e o `hint` do nível em `MATH_DIFFICULTY_OPTIONS` |
 | Distância das respostas erradas | `MAX_WRONG_DISTANCE` em `utils/mathEquation.ts` |
 | Tamanho e posição dos personagens, da equação e da flecha, e a altura dos pulos | Constantes no topo de `MathGameStage.tsx` |
 | Altura do chão | `groundRatio` em `ELF_GAME_SCENE`, de 0 (topo do arquivo) a 1 (base) |
+
+### Como acrescentar exercícios
+
+Basta acrescentar uma linha em `mathExercises`, no `src/seeders/data/games.json` do back, com o próximo `position` do nível:
+
+```json
+{ "id": "exercicio-facil-41", "difficulty": "facil", "position": 41, "text": "6 + 7 = ?", "answer": 13 }
+```
+
+- Siga o tipo de conta do nível (RN-278): no Fácil, uma conta de `+`, `-` ou `×`; no Médio, de 2 a 4 números com `+`, `-`, `×` e `÷`, sem variáveis, raízes nem potências; no Difícil, `ax + b = c` (a resposta é o x), potências (`5² = ?`, `2³ = ?`) e raízes (`√49 = ?`, `³√27 = ?`).
+- A resposta é inteira e não negativa, e as divisões são exatas. Use `×` e `÷`, e o hífen no lugar do sinal de menos.
+- O texto não pode repetir outro do mesmo nível. O teste do back confere a resposta de cada conta.
+- Para pôr os itens novos num banco que já tem o seed: `npx sequelize-cli db:seed --seed 20260101000006-games.js` (só insere o que falta).
 
 ### Cuidados
 
@@ -141,8 +159,7 @@ A **animação é quem decide** que o monstro chegou: não existe um segundo cro
 
 | Arquivo | O que faz |
 |---------|-----------|
-| `constants/mockSpellingWords.ts` | As listas de palavras, uma por nível, com a versão do meio da tela e as opções erradas. |
-| `utils/spellingRounds.ts` | Embaralha as palavras e as opções de cada uma. Sem React. |
+| `utils/spellingRounds.ts` | Embaralha as palavras do nível (vindas do back) e as opções de cada uma. Sem React. |
 | `hooks/useSpellingGame.ts` | Regras da partida: vidas, contagem e próxima palavra. O `spellingGameReducer` não tem nada de tela. |
 | `components/organisms/SpellingGameBoard.tsx` | Desenha a barra do topo, as opções e a palavra do meio. |
 | `components/templates/SpellingGameTemplate.tsx` | Desenha o cenário, o goblin e o significado da palavra ao lado da mesinha, com o painel por cima. |
@@ -158,7 +175,7 @@ A **animação é quem decide** que o monstro chegou: não existe um segundo cro
     └── opção errada, última vida: -1 vida e vai para over
 ```
 
-O nível só decide qual lista entra: a tela passa `MOCK_SPELLING_WORDS[dificuldade]` para o `useSpellingGame`, que não sabe nada sobre níveis.
+O nível só decide qual lista entra: a tela busca as palavras do nível no back e passa a lista para o `useSpellingGame`, que não sabe nada sobre níveis.
 
 A partida guarda a lista embaralhada em `queue` e tira uma palavra por vez. Quando ela acaba, a próxima lista já vem pronta na ação `next` (`freshRounds`). Assim, o reducer não tem nada aleatório e pode ser testado sozinho.
 
@@ -166,15 +183,18 @@ Não há tempo correndo. Por isso, ao contrário do Elfo Matemático, este jogo 
 
 ### Como acrescentar palavras
 
-Basta acrescentar uma linha na lista do nível, em `constants/mockSpellingWords.ts`:
+Basta acrescentar uma linha em `spellingWords`, no `src/seeders/data/games.json` do back, com o próximo `position` do nível (depois, o mesmo comando de seed dos exercícios do Elfo):
 
-```ts
+```json
 {
-  correct: 'exibição',
-  shown: 'essibissao',
-  wrong: ['exibizão', 'ezibissão'],
-  meaning: 'Ato de mostrar algo ao público; apresentação.',
-},
+  "id": "palavra-exibicao",
+  "difficulty": "medio",
+  "position": 1,
+  "correct": "exibição",
+  "shown": "essibissao",
+  "wrong": ["exibizão", "ezibissão"],
+  "meaning": "Ato de mostrar algo ao público; apresentação."
+}
 ```
 
 - `correct` é a escrita correta; `shown` aparece no meio da tela; `wrong` são as 2 opções erradas; `meaning` é o significado, que aparece ao lado do goblin.
@@ -207,7 +227,6 @@ O jogo é um caça-palavras com perguntas de ciências da natureza (biologia e q
 
 | Arquivo | O que faz |
 |---------|-----------|
-| `constants/mockWordSearchQuestions.ts` | As perguntas, uma lista por nível. |
 | `utils/wordSearch.ts` | Monta a grade (`buildPuzzle`), tira as perguntas da fila (`takeQuestions`) e calcula a linha reta de uma seleção (`lineCells`). Sem React. |
 | `hooks/useWordSearchGame.ts` | Regras da partida: conferir a seleção, contagem e próximo caça-palavras. O `wordSearchReducer` não tem nada de tela. |
 | `components/organisms/WordSearchGrid.tsx` | A grade e os gestos: arrastar e tocar. |
@@ -245,10 +264,10 @@ A grade usa o sistema de responder do React Native (`onResponderGrant`, `onRespo
 
 ### Como acrescentar perguntas
 
-Basta acrescentar uma linha na lista do nível, em `constants/mockWordSearchQuestions.ts`:
+Basta acrescentar uma linha em `wordSearchQuestions`, no `src/seeders/data/games.json` do back, com o próximo `position` do nível (depois, o mesmo comando de seed dos exercícios do Elfo):
 
-```ts
-{ subject: 'biologia', question: 'Qual órgão bombeia o sangue pelo corpo?', answer: 'coração' },
+```json
+{ "id": "pergunta-facil-coracao", "difficulty": "facil", "position": 1, "subjectId": "biologia", "question": "Qual órgão bombeia o sangue pelo corpo?", "answer": "coração" }
 ```
 
 - A resposta precisa ser **uma palavra só**, sem espaço nem hífen.
@@ -334,6 +353,12 @@ Com `npx expo start`, abra o app e confira.
 - [ ] "Sair" sem progresso sai direto; com progresso, pergunta.
 
 **Nos jogos em geral**
+
+- [ ] Usuário novo começa na partida 1 nos 3 jogos.
+- [ ] Completar uma partida, sair e entrar de novo: o jogo abre na partida seguinte, do início (Elfo com todos os monstros, Goblin e Mago com a contagem em 0).
+- [ ] Sair no meio, fechar o app ou perder ("Jogar" depois do "Fim de Jogo!"): continua na mesma partida, do início.
+- [ ] A partida de um jogo não muda a dos outros, e entrar pelo outro aparelho mostra a mesma.
+- [ ] Dentro de uma partida, nenhuma conta, palavra ou pergunta aparece duas vezes, e recomeçar traz outra ordem.
 
 - [ ] No Android, o botão de voltar segue as mesmas regras do "Sair".
 - [ ] No iOS, com progresso, o gesto de voltar por deslize fica desligado.

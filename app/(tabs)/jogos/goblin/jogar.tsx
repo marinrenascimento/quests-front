@@ -13,6 +13,7 @@ import {
   type SpellingWord,
 } from '@/constants/games';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useGameProgress } from '@/hooks/useGameProgress';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
 import { useSpellingGame } from '@/hooks/useSpellingGame';
 import { formatCount } from '@/utils/formatCount';
@@ -31,7 +32,9 @@ export default function SpellingGameScreen() {
     `/games/spelling/words?difficulty=${difficulty}`,
   );
   const words = useMemo(() => content.data?.items ?? NO_WORDS, [content.data]);
-  const game = useSpellingGame(words, difficulty);
+  // Partida em que o jogador parou (RN-370): o jogo continua nela, do início
+  const startMatch = useGameProgress('goblin-ortografico');
+  const game = useSpellingGame(words, difficulty, startMatch ?? 1);
   const [exitVisible, setExitVisible] = useState(false);
   // Saindo da tela: esconde o modal do fim de jogo antes de navegar
   const [closing, setClosing] = useState(false);
@@ -51,8 +54,8 @@ export default function SpellingGameScreen() {
     }
   };
 
-  // Palavras ainda chegando: nada na tela por um instante
-  if (!content.data) {
+  // Palavras ou partida salva ainda chegando: nada na tela por um instante
+  if (!content.data || startMatch === null) {
     return null;
   }
 

@@ -13,6 +13,7 @@ import {
   type WordSearchQuestion,
 } from '@/constants/games';
 import { useApiQuery } from '@/hooks/useApiQuery';
+import { useGameProgress } from '@/hooks/useGameProgress';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
 import { useWordSearchGame } from '@/hooks/useWordSearchGame';
 
@@ -30,7 +31,9 @@ export default function WordSearchScreen() {
     `/games/word-search/questions?difficulty=${difficulty}`,
   );
   const bank = useMemo(() => content.data?.items ?? NO_QUESTIONS, [content.data]);
-  const game = useWordSearchGame(bank, WORD_SEARCH_LEVELS[difficulty], difficulty);
+  // Partida em que o jogador parou (RN-370): o jogo continua nela, do início
+  const startMatch = useGameProgress('mago-da-ciencia');
+  const game = useWordSearchGame(bank, WORD_SEARCH_LEVELS[difficulty], difficulty, startMatch ?? 1);
   const [exitVisible, setExitVisible] = useState(false);
   const openExit = useCallback(() => setExitVisible(true), []);
 
@@ -47,8 +50,8 @@ export default function WordSearchScreen() {
     }
   };
 
-  // Perguntas ainda chegando: nada na tela por um instante
-  if (!content.data) {
+  // Perguntas ou partida salva ainda chegando: nada na tela por um instante
+  if (!content.data || startMatch === null) {
     return null;
   }
 

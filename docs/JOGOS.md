@@ -138,10 +138,10 @@ A **animação é quem decide** que o monstro chegou: não existe um segundo cro
 Basta acrescentar uma linha em `mathExercises`, no `src/seeders/data/games.json` do back, com o próximo `position` do nível:
 
 ```json
-{ "id": "exercicio-facil-41", "difficulty": "facil", "position": 41, "text": "6 + 7 = ?", "answer": 13 }
+{ "id": "exercicio-facil-81", "difficulty": "facil", "position": 81, "text": "2 + 7 = ?", "answer": 9 }
 ```
 
-- Siga o tipo de conta do nível (RN-278): no Fácil, uma conta de `+`, `-` ou `×`; no Médio, de 2 a 4 números com `+`, `-`, `×` e `÷`, sem variáveis, raízes nem potências; no Difícil, `ax + b = c` (a resposta é o x), potências (`5² = ?`, `2³ = ?`) e raízes (`√49 = ?`, `³√27 = ?`).
+- Siga o tipo de conta do nível (RN-278): no Fácil, uma conta de `+`, `-` ou `×`; no Médio, de 2 a 4 números com `+`, `-`, `×` e `÷`, sem variáveis, raízes nem potências; no Difícil, `ax + b = c` (a resposta é o x), potências de 2² a 20² e de 2³ a 10³ (`5² = ?`, `2³ = ?`) e as raízes exatas delas (`√49 = ?`, `³√27 = ?`). Hoje todas as potências e raízes desses intervalos já estão na lista; para crescer o Difícil, acrescente equações.
 - A resposta é inteira e não negativa, e as divisões são exatas. Use `×` e `÷`, e o hífen no lugar do sinal de menos.
 - O texto não pode repetir outro do mesmo nível. O teste do back confere a resposta de cada conta.
 - Para pôr os itens novos num banco que já tem o seed: `npx sequelize-cli db:seed --seed 20260101000006-games.js` (só insere o que falta).

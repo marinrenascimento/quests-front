@@ -11,7 +11,7 @@
 
 O front é a interface do jogo/app: telas, avatares, cenários, níveis etc. (veja as imagens em `assets/images/`). Ele não guarda regras de negócio nem dados permanentes, que ficam a cargo do back.
 
-> **Estado atual:** todas as telas chamam o back (ver "Chamando o back a partir do app"): cadastro, login, decks, cards, revisão, provas, vestibulares, catálogo, Rank, relatórios, jogos e Perfil. O app não tem mais dados fictícios; os únicos dados prontos são os do seed do back (contas de teste com a senha `12345678`, o histórico delas, os vestibulares e o conteúdo dos jogos). Sem o back rodando, o app não passa do login. O que cada tela faz está em `docs/REGRAS_DE_NEGOCIO.md`, e os jogos, em `docs/JOGOS.md`. Ainda sobram arquivos de exemplo do `create-expo-app`, como `app/(tabs)/explore.tsx`, `app/modal.tsx`, os componentes `themed-*` e o `parallax-scroll-view`.
+> **Estado atual:** todas as telas chamam o back (ver "Chamando o back a partir do app"): cadastro, login, decks, cards, revisão, provas, vestibulares, catálogo, Rank, relatórios, jogos e Perfil. O app não tem mais dados fictícios; os únicos dados prontos são os do seed do back (contas de teste com a senha `12345678`, o histórico delas, os vestibulares e o conteúdo dos jogos). Sem o back rodando, o app não passa do login. O que cada tela faz está em `docs/REGRAS_DE_NEGOCIO.md`, os jogos, em `docs/JOGOS.md`, a tabela de pontuação, joia e item desbloqueado, em `docs/PROGRESSAO.md`, e o registro das últimas alterações, em `docs/ALTERACOES.md`. Ainda sobram arquivos de exemplo do `create-expo-app`, como `app/(tabs)/explore.tsx`, `app/modal.tsx`, os componentes `themed-*` e o `parallax-scroll-view`.
 
 ## Stack e versões
 
@@ -170,7 +170,7 @@ front/
 │   ├── templates/            # Esqueleto de cada tela
 │   └── ui/                   # collapsible, icon-symbol (do template)
 ├── constants/                # Tema, textos das telas e configurações (api.ts, games.ts...)
-├── docs/                     # REGRAS_DE_NEGOCIO.md e JOGOS.md
+├── docs/                     # REGRAS_DE_NEGOCIO.md, JOGOS.md, PROGRESSAO.md e ALTERACOES.md
 ├── hooks/                    # Lógica reutilizável e dados vindos do back (useUser, useDecks...)
 ├── utils/                    # Funções sem React (api, apiTypes, mathEquation, validation...)
 ├── scripts/

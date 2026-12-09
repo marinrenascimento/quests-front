@@ -79,7 +79,7 @@ export function LoginForm({ onSubmit, onRegisterPress, onForgotPasswordPress, se
             setErrors((prev) => ({ ...prev, password: undefined }));
           }}
           error={errors.password}
-          secureTextEntry
+          passwordToggle
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="current-password"

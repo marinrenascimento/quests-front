@@ -141,7 +141,7 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress, se
             clearError('password');
           }}
           error={errors.password}
-          secureTextEntry
+          passwordToggle
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="new-password"
@@ -160,7 +160,7 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress, se
             clearError('confirmPassword');
           }}
           error={errors.confirmPassword}
-          secureTextEntry
+          passwordToggle
           autoCapitalize="none"
           autoCorrect={false}
           autoComplete="new-password"

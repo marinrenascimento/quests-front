@@ -1,4 +1,5 @@
 import type { IconName } from '@/constants/helpContent';
+import { COINS_PER_LEVEL } from '@/constants/ranking';
 import type { TrimmedImageSpec } from '@/utils/trimmedImage';
 
 /** Um avatar ou um fundo que pode ser escolhido no Perfil */
@@ -231,6 +232,14 @@ export function isProfileImageLocked(id: string, level: number) {
   return (REQUIRED_LEVEL.get(id) ?? 0) > level;
 }
 
+/**
+ * Pontuação total (moedas acumuladas) que libera esse avatar ou fundo: o começo do nível exigido
+ * (RN-344). É o valor exigido, não o que falta.
+ */
+export function profileImageRequiredCoins(id: string) {
+  return (REQUIRED_LEVEL.get(id) ?? 0) * COINS_PER_LEVEL;
+}
+
 /** Textos da tela Perfil (os títulos são exibidos em caixa alta pelos componentes) */
 export const PROFILE_CONTENT = {
   title: 'Meu Perfil',
@@ -240,6 +249,8 @@ export const PROFILE_CONTENT = {
     `Nível ${level} · ${tier.charAt(0)}${tier.slice(1).toLowerCase()}`,
   pointsLabel: 'Pontos',
   pointsValue: (points: string) => `${points} Moedas`,
+  /** Nos quadrados bloqueados do avatar e do fundo (RN-344) */
+  lockedPointsLabel: (points: string) => `${points} pts`,
   usernameLabel: 'Usuário',
   emailLabel: 'E-mail',
 

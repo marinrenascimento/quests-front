@@ -1,9 +1,9 @@
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Image } from 'expo-image';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { IconName } from '@/constants/helpContent';
-import { Palette } from '@/constants/theme';
+import { FontFamily, Palette } from '@/constants/theme';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
 import { TrimmedImageSpec, trimmedImageLayout } from '@/utils/trimmedImage';
 
@@ -20,6 +20,8 @@ type Props = {
   selected: boolean;
   /** Ainda não liberado: a imagem fica em cinza e o quadrado não responde ao toque */
   locked?: boolean;
+  /** Só com `locked`: texto pequeno na parte de baixo do quadrado (ex.: "1.000 pts", RN-344) */
+  lockedCaption?: string;
   /** Marca do quadrado escolhido */
   selectedIcon: IconName;
   onPress: () => void;
@@ -30,6 +32,15 @@ const RADIUS = 7;
 const BORDER = 2;
 const BADGE_SIZE = 14;
 const ICON_SIZE = 24;
+const CAPTION_SIZE = 7.5;
+const CAPTION_BOTTOM = 2;
+const CAPTION_OUTLINE = 1;
+
+// 8 direções: cópias do texto em verde escuro por trás formam o contorno (o RN não tem contorno nativo)
+const OUTLINE_RING = Array.from({ length: 8 }, (_, i) => {
+  const angle = (i * Math.PI) / 4;
+  return { dx: Math.cos(angle), dy: Math.sin(angle) };
+});
 
 /**
  * Quadrado de uma grade de escolha de imagem: mostra a imagem sem a margem transparente do arquivo
@@ -44,6 +55,7 @@ export function ImageOptionTile({
   imageFill = 1,
   selected,
   locked = false,
+  lockedCaption,
   selectedIcon,
   onPress,
 }: Props) {
@@ -52,11 +64,13 @@ export function ImageOptionTile({
   // A imagem cabe no quadrado pelo lado maior da área visível
   const height = image ? Math.min(box, box * (image.content.height / image.content.width)) : 0;
   const layout = image ? trimmedImageLayout(image.imageSize, image.content, height) : undefined;
+  const caption = locked ? lockedCaption : undefined;
+  const captionStyle = [styles.caption, { fontSize: scale(CAPTION_SIZE) }];
 
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityLabel={label}
+      accessibilityLabel={caption ? `${label}, ${caption}` : label}
       accessibilityState={{ selected, disabled: locked }}
       disabled={locked}
       onPress={onPress}
@@ -86,6 +100,34 @@ export function ImageOptionTile({
         </View>
       ) : icon ? (
         <MaterialCommunityIcons name={icon} size={scale(ICON_SIZE)} color={Palette.forest} />
+      ) : null}
+      {/* Embaixo, longe da marca de escolhido (canto de cima) */}
+      {caption ? (
+        <View
+          pointerEvents="none"
+          aria-hidden
+          style={[styles.captionBox, { bottom: scale(CAPTION_BOTTOM) }]}>
+          {OUTLINE_RING.map(({ dx, dy }, index) => (
+            <Text
+              key={index}
+              numberOfLines={1}
+              style={[
+                captionStyle,
+                styles.captionOutline,
+                {
+                  transform: [
+                    { translateX: dx * scale(CAPTION_OUTLINE) },
+                    { translateY: dy * scale(CAPTION_OUTLINE) },
+                  ],
+                },
+              ]}>
+              {caption}
+            </Text>
+          ))}
+          <Text numberOfLines={1} style={captionStyle}>
+            {caption}
+          </Text>
+        </View>
       ) : null}
       {selected ? (
         <View style={[styles.badge, { top: scale(2), right: scale(2) }]}>
@@ -130,5 +172,23 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  captionBox: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+  },
+  caption: {
+    fontFamily: FontFamily.bodyBold,
+    color: Palette.white,
+    textAlign: 'center',
+    includeFontPadding: false,
+  },
+  captionOutline: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    color: Palette.forest,
   },
 });

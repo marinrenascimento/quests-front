@@ -11,6 +11,7 @@ import {
   BACKGROUNDS,
   BASIC_AVATARS,
   isProfileImageLocked,
+  profileImageRequiredCoins,
   ProfileContent,
   UPGRADED_AVATARS,
 } from '@/constants/profile';
@@ -64,6 +65,9 @@ export function ProfileTemplate({
   const level = levelForCoins(user.coins);
   // Segue as moedas: ao subir de nível, o avatar ou fundo liberado volta a ter cor e toque
   const isLocked = (id: string) => isProfileImageLocked(id, level);
+  // Só aparece nos bloqueados: a pontuação total exigida, não a que falta (RN-344)
+  const lockedCaption = (id: string) =>
+    content.lockedPointsLabel(formatThousands(profileImageRequiredCoins(id)));
 
   return (
     <HelpLayout
@@ -184,6 +188,7 @@ export function ProfileTemplate({
         selectedId={user.avatarId}
         onSelect={user.selectAvatar}
         isLocked={isLocked}
+        lockedCaption={lockedCaption}
         imageFill={AVATAR_TILE_FILL}
         selectedIcon={content.selectedIcon}
       />
@@ -194,6 +199,7 @@ export function ProfileTemplate({
         selectedId={user.backgroundId}
         onSelect={user.selectBackground}
         isLocked={isLocked}
+        lockedCaption={lockedCaption}
         none={{
           label: content.noBackgroundLabel,
           icon: content.noBackgroundIcon,

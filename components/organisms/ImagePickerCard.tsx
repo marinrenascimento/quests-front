@@ -22,6 +22,8 @@ type Props = {
   onSelect: (id: string) => void;
   /** Opção ainda não liberada: aparece em cinza e não pode ser escolhida (opcional) */
   isLocked?: (id: string) => boolean;
+  /** Texto dos quadrados bloqueados: a pontuação total que libera a opção (opcional, RN-344) */
+  lockedCaption?: (id: string) => string;
   /** Opção de não usar nenhuma imagem, no início da grade (opcional) */
   none?: { label: string; icon: IconName; onSelect: () => void };
   /** Fração do quadrado ocupada pela imagem (ver ImageOptionTile) */
@@ -46,6 +48,7 @@ export function ImagePickerCard({
   selectedId,
   onSelect,
   isLocked,
+  lockedCaption,
   none,
   imageFill,
   selectedIcon,
@@ -85,6 +88,7 @@ export function ImagePickerCard({
                   imageFill={imageFill}
                   selected={option.id === selectedId}
                   locked={isLocked?.(option.id)}
+                  lockedCaption={lockedCaption?.(option.id)}
                   selectedIcon={selectedIcon}
                   onPress={() => onSelect(option.id)}
                 />

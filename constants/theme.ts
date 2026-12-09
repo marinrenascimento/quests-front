@@ -139,6 +139,10 @@ export const Palette = {
   /** Resposta certa, no Goblin Ortográfico (o mesmo verde do botão Jogos da Home) */
   gameAnswerRight: '#218045',
   gameEquationBackground: 'rgba(11, 26, 23, 0.85)',
+  /** Resultado da prova entregue: acertos (verde), erros (vermelho) e em branco (cinza) */
+  examResultCorrect: '#218045',
+  examResultWrong: '#9F2E2E',
+  examResultBlank: '#7A7A7A',
 };
 
 /**

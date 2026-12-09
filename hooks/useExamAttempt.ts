@@ -4,12 +4,27 @@ import { DISCIPLINE_STUDY_EXAM_ID, ExamAnswers, Question } from '@/constants/exa
 import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { useExams } from '@/hooks/useExams';
 import { useUser } from '@/hooks/useUser';
-import { apiRequest } from '@/utils/api';
+import { ApiError, apiRequest } from '@/utils/api';
 import { ApiAttempt, toAttemptQuestion } from '@/utils/apiTypes';
 
 type Attempt = { id: string; questions: Question[] };
 
-type SubmitResponse = { correctCount: number; coinsEarned: number; coins: number };
+/** Resultado da entrega, calculado pelo back com as respostas que ele salvou (RN-152, RN-190) */
+export type ExamResult = {
+  total: number;
+  answered: number;
+  correctCount: number;
+  /** Respondidas e erradas */
+  wrongCount: number;
+  /** Sem resposta: não contam como erro nem como acerto */
+  blankCount: number;
+  coinsEarned: number;
+};
+
+type SubmitResponse = ExamResult & { coins: number };
+
+/** A realização já foi encerrada (ex.: outra prova começou em outra tela): a entrega não é salva */
+const CLOSED_ERROR = new ApiError(409, 'ATTEMPT_CLOSED', 'Essa Prova Já Foi Encerrada.');
 
 /**
  * Realização de uma prova no back. Numa prova do usuário ou de vestibular, cria a realização ao
@@ -17,6 +32,11 @@ type SubmitResponse = { correctCount: number; coinsEarned: number; coins: number
  * disciplina, usa a que já foi criada no sorteio. Entregar corrige no back e devolve as moedas
  * (1 por acerto, RN-152). Sair sem entregar, por qualquer caminho, abandona a realização: as
  * respostas são descartadas e só o tempo fica (RN-153, RN-159).
+ *
+ * Cada realização criada é conferida pelo id: a resposta de uma criação que chegou depois de a tela
+ * fechar (ou de o efeito rodar de novo, como no StrictMode) só abandona aquela realização, sem
+ * mexer na que está na tela. Antes, ela trocava a realização atual e marcava tudo como encerrado,
+ * e a entrega falhava sem aviso (a prova não era salva).
  */
 export function useExamAttempt(examId: string, examExists: boolean) {
   const { token, setCoins } = useUser();
@@ -45,13 +65,13 @@ export function useExamAttempt(examId: string, examExists: boolean) {
     let active = true;
     apiRequest<ApiAttempt>(`/exams/${examId}/attempts`, { method: 'POST', token })
       .then((created) => {
-        attemptRef.current = created.attemptId;
         if (!active) {
-          // A tela fechou antes de a prova começar
-          closedRef.current = true;
+          // A tela fechou (ou o efeito rodou de novo) antes de a prova começar: só esta sai
           sendAbandon(created.attemptId);
           return;
         }
+        attemptRef.current = created.attemptId;
+        closedRef.current = false;
         setAttempt({
           id: created.attemptId,
           questions: created.questions.map((question) => toAttemptQuestion(examId, question)),
@@ -63,22 +83,38 @@ export function useExamAttempt(examId: string, examExists: boolean) {
     };
   }, [examId, examExists, isDisciplineStudy, token, sendAbandon, showError]);
 
-  // Saindo da tela sem entregar: abandona
-  useEffect(
-    () => () => {
-      if (attemptRef.current && !closedRef.current) {
-        closedRef.current = true;
-        sendAbandon(attemptRef.current);
-      }
-    },
-    [sendAbandon],
-  );
+  // Saindo da tela sem entregar: abandona. O abandono espera um instante e é cancelado se o
+  // efeito montar de novo logo em seguida (StrictMode), para não encerrar a prova que continua
+  // na tela (no estudo por disciplina, a realização já existe ao abrir).
+  const abandonTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (abandonTimerRef.current) {
+      clearTimeout(abandonTimerRef.current);
+      abandonTimerRef.current = null;
+    }
+    return () => {
+      abandonTimerRef.current = setTimeout(() => {
+        abandonTimerRef.current = null;
+        if (attemptRef.current && !closedRef.current) {
+          closedRef.current = true;
+          sendAbandon(attemptRef.current);
+        }
+      }, 0);
+    };
+  }, [sendAbandon]);
 
-  /** Entrega as respostas. Devolve se deu certo (com erro, o aviso aparece e a prova continua). */
+  /**
+   * Entrega as respostas. Devolve o resultado salvo no back, ou null se não deu certo (o aviso
+   * aparece e a prova continua).
+   */
   const submit = useCallback(
-    async (answers: ExamAnswers) => {
+    async (answers: ExamAnswers): Promise<ExamResult | null> => {
       const id = attemptRef.current;
-      if (!id || closedRef.current) return false;
+      if (!id) return null;
+      if (closedRef.current) {
+        showError(CLOSED_ERROR);
+        return null;
+      }
       try {
         const result = await apiRequest<SubmitResponse>(`/attempts/${id}/submit`, {
           method: 'POST',
@@ -92,10 +128,11 @@ export function useExamAttempt(examId: string, examExists: boolean) {
         });
         closedRef.current = true;
         setCoins(result.coins);
-        return true;
+        const { total, answered, correctCount, wrongCount, blankCount, coinsEarned } = result;
+        return { total, answered, correctCount, wrongCount, blankCount, coinsEarned };
       } catch (err) {
         showError(err);
-        return false;
+        return null;
       }
     },
     [token, setCoins, showError],

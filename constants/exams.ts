@@ -433,6 +433,19 @@ export const SUBMIT_EXAM_CONFIRM_CONTENT = {
   },
 };
 
+/**
+ * Modal de resultado, aberto depois de a entrega dar certo (RN-152). O destaque é o nome da prova;
+ * os números vêm do back, que corrigiu e salvou a entrega. "Em Branco" só aparece se houver.
+ */
+export const EXAM_RESULT_CONTENT = {
+  title: 'Prova Entregue!',
+  totalLabel: 'Total de Questões',
+  correctLabel: 'Acertos',
+  wrongLabel: 'Erros',
+  blankLabel: 'Em Branco',
+  closeLabel: 'Voltar',
+};
+
 /** Rótulo de acessibilidade de cada botão do card de uma questão */
 const QUESTION_ACTION_LABELS: Record<CardActionKey, string> = {
   edit: 'Editar Questão',

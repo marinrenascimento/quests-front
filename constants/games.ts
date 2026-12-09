@@ -277,6 +277,17 @@ export const MATH_GAME_CONTENT = {
 export type MathGameContent = typeof MATH_GAME_CONTENT;
 
 /**
+ * Um exercício do Elfo Matemático, como vem do back (RN-289): a conta mostrada em cima do monstro e
+ * a resposta. As opções erradas são montadas no app (utils/mathEquation.ts).
+ */
+export type MathExercise = {
+  /** Ex.: "7 + 5 = ?", "3 + 4 × 2 - 1 = ?", "3x + 4 = 19" ou "√49 = ?" */
+  text: string;
+  /** Inteira e não negativa (na equação com x, o valor de x) */
+  answer: number;
+};
+
+/**
  * Uma palavra do Goblin Ortográfico. As 4 formas são sempre diferentes entre si: `shown` não é uma
  * das opções (o jogador não acerta só por eliminação).
  */

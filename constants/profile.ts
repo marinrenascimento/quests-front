@@ -202,6 +202,18 @@ export const BACKGROUNDS: ProfileImageOption[] = [
   },
 ];
 
+const ALL_AVATARS = [...BASIC_AVATARS, ...UPGRADED_AVATARS];
+
+/** Avatar com esse id. Sem escolha (ou id que o app não conhece): o avatar padrão, do nível 0. */
+export function avatarById(id?: string | null): ProfileImageOption {
+  return ALL_AVATARS.find((item) => item.id === id) ?? BASIC_AVATARS[0];
+}
+
+/** Fundo com esse id. Sem escolha (ou id que o app não conhece): nenhum, como "Sem Fundo" (RN-336). */
+export function backgroundById(id?: string | null): ProfileImageOption | undefined {
+  return BACKGROUNDS.find((item) => item.id === id);
+}
+
 /** Nível do primeiro fundo (RN-100): os avatares vão do 0 ao 13 */
 const FIRST_BACKGROUND_LEVEL = 14;
 
@@ -210,7 +222,7 @@ const FIRST_BACKGROUND_LEVEL = 14;
  * fundos do 14 ao 20 (RN-100). É a mesma regra do seed do back, que recusa os acima do nível.
  */
 const REQUIRED_LEVEL: ReadonlyMap<string, number> = new Map([
-  ...[...BASIC_AVATARS, ...UPGRADED_AVATARS].map((option, index) => [option.id, index] as const),
+  ...ALL_AVATARS.map((option, index) => [option.id, index] as const),
   ...BACKGROUNDS.map((option, index) => [option.id, FIRST_BACKGROUND_LEVEL + index] as const),
 ]);
 

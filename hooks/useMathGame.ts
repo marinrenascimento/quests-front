@@ -1,8 +1,13 @@
-import { useCallback, useReducer } from 'react';
+import { useCallback, useEffect, useReducer, useRef } from 'react';
 
-import { MATH_GAME_CONFIG, type GameDifficulty } from '@/constants/games';
+import {
+  GAME_MATCH_CONFIG,
+  MATH_GAME_CONFIG,
+  type GameDifficulty,
+  type MathExercise,
+} from '@/constants/games';
 import { useGameMatches } from '@/hooks/useGameMatches';
-import { generateEquation, type MathEquation } from '@/utils/mathEquation';
+import { buildEquations, type MathEquation } from '@/utils/mathEquation';
 
 /**
  * Em que momento o monstro atual está:
@@ -22,6 +27,10 @@ export type MathGameState = {
   /** Muda a cada monstro novo: é o que faz a tela recomeçar a caminhada */
   monsterId: number;
   equation: MathEquation;
+  /** Próximas equações da lista embaralhada do nível */
+  queue: MathEquation[];
+  /** Equações que já apareceram na partida atual: não se repetem nela */
+  matchTexts: string[];
   /** Respostas erradas já tocadas neste monstro (ficam vermelhas e desabilitadas) */
   wrongOptions: number[];
   phase: MathGamePhase;
@@ -34,16 +43,25 @@ export type MathGameState = {
 type Action =
   | { type: 'answer'; value: number }
   | { type: 'monsterReached' }
-  | { type: 'monsterGone'; nextEquation: MathEquation }
-  | { type: 'restart'; nextEquation: MathEquation };
+  /** `freshQueue` só é usada se a lista atual tiver acabado */
+  | { type: 'monsterGone'; freshQueue: MathEquation[] }
+  | { type: 'restart'; freshQueue: MathEquation[] }
+  /** Lista de exercícios nova (chegou do back): começa do zero */
+  | { type: 'reset'; freshQueue: MathEquation[] };
 
-/** Partida nova: todas as vidas, sem monstros derrotados */
-export function initialMathGameState(equation: MathEquation): MathGameState {
+/** Equação vazia, enquanto os exercícios do nível ainda não chegaram do back */
+const EMPTY_EQUATION: MathEquation = { text: '', answer: 0, options: [] };
+
+/** Partida nova: todas as vidas, sem monstros derrotados, com a 1ª equação da lista */
+export function initialMathGameState(equations: MathEquation[]): MathGameState {
+  const [equation = EMPTY_EQUATION, ...queue] = equations;
   return {
     lives: MATH_GAME_CONFIG.lives,
     score: 0,
     monsterId: 0,
     equation,
+    queue,
+    matchTexts: equation.text ? [equation.text] : [],
     wrongOptions: [],
     phase: 'walking',
     shotId: 0,
@@ -64,7 +82,10 @@ export function mathGameReducer(state: MathGameState, action: Action): MathGameS
       }
       const shotId = state.shotId + 1;
       if (action.value === state.equation.answer) {
-        return { ...state, score: state.score + 1, phase: 'defeated', shotId };
+        const score = state.score + 1;
+        // Último monstro da partida: o próximo já abre outra, que pode repetir as equações desta
+        const matchTexts = score % GAME_MATCH_CONFIG.itemsPerMatch === 0 ? [] : state.matchTexts;
+        return { ...state, score, matchTexts, phase: 'defeated', shotId };
       }
       // Resposta errada tira 1 vida e o monstro continua andando; sem vidas, ele some (RN-281)
       const lives = state.lives - 1;
@@ -81,58 +102,85 @@ export function mathGameReducer(state: MathGameState, action: Action): MathGameS
       return state.phase === 'walking'
         ? { ...state, lives: state.lives - 1, phase: 'leaving', hurtId: state.hurtId + 1 }
         : state;
-    case 'monsterGone':
+    case 'monsterGone': {
       if (state.phase !== 'defeated' && state.phase !== 'leaving') {
         return state;
       }
-      return state.lives === 0
-        ? { ...state, phase: 'over' }
-        : {
-            ...state,
-            monsterId: state.monsterId + 1,
-            equation: action.nextEquation,
-            wrongOptions: [],
-            phase: 'walking',
-          };
-    case 'restart':
-      // Os contadores da tela continuam subindo: se voltassem a 0, a tela veria uma mudança e
-      // atiraria uma flecha ou faria o elfo pular
+      if (state.lives === 0) {
+        return { ...state, phase: 'over' };
+      }
+      const [equation, ...queue] = state.queue.length > 0 ? state.queue : action.freshQueue;
       return {
-        ...initialMathGameState(action.nextEquation),
+        ...state,
+        monsterId: state.monsterId + 1,
+        equation,
+        queue,
+        matchTexts: [...state.matchTexts, equation.text],
+        wrongOptions: [],
+        phase: 'walking',
+      };
+    }
+    case 'restart':
+      // Recomeça a partida do início (RN-370). Os contadores da tela continuam subindo: se
+      // voltassem a 0, a tela veria uma mudança e atiraria uma flecha ou faria o elfo pular
+      return {
+        ...initialMathGameState(action.freshQueue),
         monsterId: state.monsterId + 1,
         shotId: state.shotId,
         hurtId: state.hurtId,
       };
+    case 'reset':
+      return initialMathGameState(action.freshQueue);
   }
 }
 
 /**
  * Estado e regras do jogo Elfo Matemático. A caminhada do monstro fica na tela (useMonsterWalk), que
- * avisa aqui quando ele alcançou o elfo e quando terminou de sumir. Só os pontos das partidas
- * completas ficam com o usuário (RN-313); o resto existe enquanto a tela está aberta (RN-286).
+ * avisa aqui quando ele alcançou o elfo e quando terminou de sumir. Os exercícios do nível vêm do
+ * back (RN-289), em ordem aleatória, sem repetir dentro de uma partida. O jogo começa na partida em
+ * que o jogador parou (`startMatch`, RN-370). Só os pontos e a partida alcançada ficam com o
+ * usuário (RN-313); o resto existe enquanto a tela está aberta (RN-286).
  */
-export function useMathGame(difficulty: GameDifficulty) {
-  const [state, dispatch] = useReducer(mathGameReducer, difficulty, (level) =>
-    initialMathGameState(generateEquation(level)),
+export function useMathGame(
+  exercises: MathExercise[],
+  difficulty: GameDifficulty,
+  startMatch: number,
+) {
+  const [state, dispatch] = useReducer(mathGameReducer, exercises, (list) =>
+    initialMathGameState(buildEquations(list)),
   );
-  const currentText = state.equation.text;
-  const matches = useGameMatches(state.score, undefined, { gameId: 'elfo-matematico', difficulty });
+  const { matchTexts, equation } = state;
+  const matches = useGameMatches(state.score, undefined, {
+    gameId: 'elfo-matematico',
+    difficulty,
+    startMatch,
+  });
+
+  // A lista chegou (ou mudou): começa a partida com ela
+  const builtFor = useRef(exercises);
+  useEffect(() => {
+    if (builtFor.current === exercises) return;
+    builtFor.current = exercises;
+    dispatch({ type: 'reset', freshQueue: buildEquations(exercises) });
+  }, [exercises]);
 
   const selectAnswer = useCallback((value: number) => dispatch({ type: 'answer', value }), []);
   const monsterReached = useCallback(() => dispatch({ type: 'monsterReached' }), []);
   const monsterGone = useCallback(
-    () =>
-      dispatch({ type: 'monsterGone', nextEquation: generateEquation(difficulty, currentText) }),
-    [difficulty, currentText],
+    () => dispatch({ type: 'monsterGone', freshQueue: buildEquations(exercises, matchTexts) }),
+    [exercises, matchTexts],
   );
+  // A equação da tentativa que acabou não abre a próxima
   const restart = useCallback(
-    () => dispatch({ type: 'restart', nextEquation: generateEquation(difficulty, currentText) }),
-    [difficulty, currentText],
+    () => dispatch({ type: 'restart', freshQueue: buildEquations(exercises, [equation.text]) }),
+    [exercises, equation.text],
   );
 
   return {
     ...state,
     ...matches,
+    /** Os exercícios chegaram e a primeira equação está pronta */
+    ready: equation.text !== '',
     /** Algo seria perdido ao sair: monstro derrotado ou vida perdida (RN-285) */
     hasProgress: state.score > 0 || state.lives < MATH_GAME_CONFIG.lives,
     selectAnswer,

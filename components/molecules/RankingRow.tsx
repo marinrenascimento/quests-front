@@ -1,10 +1,10 @@
-import { ImageSourcePropType, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Avatar } from '@/components/atoms/Avatar';
 import { LevelIcon } from '@/components/atoms/LevelIcon';
-import { PixelNumber } from '@/components/atoms/PixelNumber';
+import { PixelNumber, pixelNumberWidth } from '@/components/atoms/PixelNumber';
 import { PixelText } from '@/components/atoms/PixelText';
-import { RANK_LEVEL_LABELS, RankLevel } from '@/constants/ranking';
+import { UserAvatar } from '@/components/atoms/UserAvatar';
+import { RANK_LEVEL_LABELS, RankLevel, RANKING_SIZE } from '@/constants/ranking';
 import { Palette } from '@/constants/theme';
 import { formatThousands } from '@/utils/formatNumber';
 
@@ -15,8 +15,9 @@ type Props = {
   level: RankLevel;
   /** dp equivalentes a 1px do mockup do Rank */
   unit: number;
-  // TODO: avatar real do jogador. Sem imagem, fica só o círculo branco.
-  avatarSource?: ImageSourcePropType;
+  /** Avatar e fundo escolhidos pelo jogador; sem escolha, o padrão */
+  avatarId: string | null;
+  backgroundId: string | null;
 };
 
 // Medidas do mockup do Rank, em px
@@ -26,9 +27,14 @@ const ROW_HEIGHT = RANKING_ROW_HEIGHT;
 const ROW_RADIUS = 8;
 const PADDING_LEFT = 10.5;
 const PADDING_RIGHT = 6.7;
-/** Largura mínima da área do número: as posições de 1 dígito ficam centralizadas no mesmo eixo */
-const NUMBER_SLOT_WIDTH = 24;
 const NUMBER_SIZE = 28;
+/**
+ * Largura fixa da área do número: a do maior número da lista (1 a 20, RN-099). Assim avatar, nome,
+ * pontos e pedra ficam alinhados em todas as linhas, e as posições ficam centralizadas no mesmo eixo.
+ */
+const NUMBER_SLOT_WIDTH = Math.max(
+  ...Array.from({ length: RANKING_SIZE }, (_, index) => pixelNumberWidth(index + 1, NUMBER_SIZE)),
+);
 const AVATAR_SIZE = 31.4;
 const AVATAR_GAP = 8;
 const NAME_GAP = 8.6;
@@ -48,7 +54,15 @@ const ICON_SIZE = 26;
 const MIN_LEVEL_FONT = 5;
 
 /** Linha da lista do ranking: posição, avatar, nome, pontuação com nível e pedra do nível. */
-export function RankingRow({ position, name, points, level, unit, avatarSource }: Props) {
+export function RankingRow({
+  position,
+  name,
+  points,
+  level,
+  unit,
+  avatarId,
+  backgroundId,
+}: Props) {
   return (
     <View
       style={[
@@ -60,11 +74,11 @@ export function RankingRow({ position, name, points, level, unit, avatarSource }
           paddingRight: PADDING_RIGHT * unit,
         },
       ]}>
-      <View style={[styles.numberSlot, { minWidth: NUMBER_SLOT_WIDTH * unit }]}>
+      <View style={[styles.numberSlot, { width: NUMBER_SLOT_WIDTH * unit }]}>
         <PixelNumber number={position} size={NUMBER_SIZE * unit} />
       </View>
       <View style={{ marginLeft: AVATAR_GAP * unit }}>
-        <Avatar size={AVATAR_SIZE * unit} showSilhouette={false} source={avatarSource} />
+        <UserAvatar avatarId={avatarId} backgroundId={backgroundId} size={AVATAR_SIZE * unit} />
       </View>
       <PixelText
         size={NAME_SIZE * unit}
@@ -104,9 +118,11 @@ const styles = StyleSheet.create({
   numberSlot: {
     alignItems: 'center',
   },
-  // Ocupa o espaço que sobra; nomes longos terminam em reticências
+  // Ocupa o espaço que sobra; nomes longos terminam em reticências (minWidth 0: o nome encolhe em
+  // vez de empurrar os pontos e a pedra para fora da linha)
   name: {
     flex: 1,
+    minWidth: 0,
   },
   score: {
     alignItems: 'center',

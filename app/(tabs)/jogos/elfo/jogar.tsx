@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
 import { MathGameTemplate } from '@/components/templates/MathGameTemplate';
@@ -10,11 +10,17 @@ import {
   GAME_OVER_CONTENT,
   isGameDifficulty,
   MATH_GAME_CONTENT,
+  type MathExercise,
 } from '@/constants/games';
+import { useApiQuery } from '@/hooks/useApiQuery';
 import { useAppActive } from '@/hooks/useAppActive';
+import { useGameProgress } from '@/hooks/useGameProgress';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
 import { useMathGame } from '@/hooks/useMathGame';
 import { formatCount } from '@/utils/formatCount';
+
+/** Lista vazia estável, enquanto os exercícios não chegam */
+const NO_EXERCISES: MathExercise[] = [];
 
 /** Partida do Elfo Matemático, aberta pelo "Jogar" da preparação (regras: RN-275 a RN-286) */
 export default function MathGameScreen() {
@@ -22,7 +28,14 @@ export default function MathGameScreen() {
   const { dificuldade } = useLocalSearchParams<{ dificuldade?: string }>();
   // Aberta sem nível válido (ex.: link direto): joga no nível padrão
   const difficulty = isGameDifficulty(dificuldade) ? dificuldade : DEFAULT_GAME_DIFFICULTY;
-  const game = useMathGame(difficulty);
+  // Exercícios do nível, guardados no back (RN-289)
+  const content = useApiQuery<{ items: MathExercise[] }>(
+    `/games/math/exercises?difficulty=${difficulty}`,
+  );
+  const exercises = useMemo(() => content.data?.items ?? NO_EXERCISES, [content.data]);
+  // Partida em que o jogador parou (RN-370): o jogo continua nela, do início
+  const startMatch = useGameProgress('elfo-matematico');
+  const game = useMathGame(exercises, difficulty, startMatch ?? 1);
   const appActive = useAppActive();
   const [exitVisible, setExitVisible] = useState(false);
   // Saindo da tela: esconde o modal do fim de jogo antes de navegar
@@ -42,6 +55,12 @@ export default function MathGameScreen() {
       router.replace('/(tabs)/jogos/elfo');
     }
   };
+
+  // Exercícios ou partida salva ainda chegando: nada na tela por um instante (o monstro só começa
+  // a andar com a equação pronta)
+  if (!game.ready || startMatch === null) {
+    return null;
+  }
 
   return (
     <>

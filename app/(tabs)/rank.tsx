@@ -17,12 +17,14 @@ import { useUser } from '@/hooks/useUser';
  */
 type RankingResponse = { items: RankingEntry[]; me: RankingEntry | null };
 
-const toEntry = ({ id, position, name, points }: RankingEntry): RankingEntry => ({
+const toEntry = ({
   id,
   position,
   name,
   points,
-});
+  avatarId,
+  backgroundId,
+}: RankingEntry): RankingEntry => ({ id, position, name, points, avatarId, backgroundId });
 
 export default function RankScreen() {
   const handleTabPress = useTopBarNavigation();
@@ -34,24 +36,35 @@ export default function RankScreen() {
   // Pódio e lista vêm da mesma lista (os 3 primeiros são o pódio)
   const entries = useMemo(() => ranking.data?.items.map(toEntry) ?? [], [ranking.data]);
 
-  // Rank ainda chegando: nada na tela por um instante
+  const topBar = <TopBar activeTab="rank" onTabPress={handleTabPress} />;
+
+  // Rank ainda chegando (ou a busca falhou e o aviso de erro apareceu): só o TopBar, para a tela
+  // não ficar em branco e dar para trocar de aba
   if (!ranking.data) {
-    return null;
+    return <RankLayout topBar={topBar} renderPodium={() => null} renderList={() => null} />;
   }
   const { me } = ranking.data;
 
   return (
     <RankLayout
-      topBar={<TopBar activeTab="rank" onTabPress={handleTabPress} />}
+      topBar={topBar}
       renderPodium={(unit) => <Podium entries={entries} unit={unit} />}
       renderList={(unit) => <RankingList entries={entries} unit={unit} />}
       // Sempre embaixo da lista, mesmo entre os 4 primeiros; o admin não tem cartão
       renderUserCard={
         me
           ? (unit) => (
+              // Posição do back (contada entre todos, mesmo fora dos 20); o resto vem do usuário
+              // logado, que muda na hora quando ele troca o avatar ou ganha moedas
               <UserRankCard
-                entry={{ id: me.id, position: me.position, name: user.name, points: user.coins }}
-                avatar={user.avatar.image}
+                entry={{
+                  id: me.id,
+                  position: me.position,
+                  name: user.name,
+                  points: user.coins,
+                  avatarId: user.avatarId,
+                  backgroundId: user.backgroundId ?? null,
+                }}
                 unit={unit}
               />
             )

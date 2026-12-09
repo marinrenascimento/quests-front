@@ -69,12 +69,27 @@ const DIGITS: Record<Digit, TrimmedImageSpec> = {
 /** Espaço entre dígitos, proporcional à altura (no mockup, "34" com 33px tem ~2,5px de vão) */
 const DIGIT_GAP_RATIO = 0.08;
 
+const digitsOf = (number: number) => String(Math.trunc(Math.abs(number))).split('') as Digit[];
+
+/**
+ * Largura em dp do número desenhado com essa altura (ex.: para reservar uma coluna em que caibam
+ * todas as posições de uma lista)
+ */
+export function pixelNumberWidth(number: number, size: number): number {
+  const digits = digitsOf(number);
+  const width = digits.reduce(
+    (total, digit) => total + trimmedImageLayout(DIGITS[digit].imageSize, DIGITS[digit].content, size).width,
+    0,
+  );
+  return width + (digits.length - 1) * size * DIGIT_GAP_RATIO;
+}
+
 /**
  * Número amarelo pixelado montado com as imagens de assets/images/numeros:
  * cada dígito é cortado na área visível e todos ficam com a mesma altura (34 = "3" + "4").
  */
 export function PixelNumber({ number, size }: Props) {
-  const digits = String(Math.trunc(Math.abs(number))).split('') as Digit[];
+  const digits = digitsOf(number);
 
   return (
     <View

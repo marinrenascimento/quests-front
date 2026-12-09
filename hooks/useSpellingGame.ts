@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 
-import { type GameDifficulty, SPELLING_GAME_CONFIG, type SpellingWord } from '@/constants/games';
+import {
+  GAME_MATCH_CONFIG,
+  type GameDifficulty,
+  SPELLING_GAME_CONFIG,
+  type SpellingWord,
+} from '@/constants/games';
 import { useGameMatches } from '@/hooks/useGameMatches';
 import { buildRounds, type SpellingRound } from '@/utils/spellingRounds';
 
@@ -19,6 +24,8 @@ export type SpellingGameState = {
   round: SpellingRound;
   /** Próximas rodadas da lista atual */
   queue: SpellingRound[];
+  /** Palavras que já apareceram na partida atual: não se repetem nela */
+  matchWords: string[];
   /** Opções erradas já tocadas nesta palavra (ficam vermelhas e sem toque) */
   wrongOptions: string[];
   phase: SpellingGamePhase;
@@ -41,6 +48,7 @@ export function initialSpellingState(rounds: SpellingRound[]): SpellingGameState
     score: 0,
     round,
     queue,
+    matchWords: round.correct ? [round.correct] : [],
     wrongOptions: [],
     phase: 'choosing',
   };
@@ -54,7 +62,10 @@ export function spellingGameReducer(state: SpellingGameState, action: Action): S
         return state;
       }
       if (action.value === state.round.correct) {
-        return { ...state, score: state.score + 1, phase: 'correct' };
+        const score = state.score + 1;
+        // Última palavra da partida: a próxima já abre outra, que pode repetir as palavras desta
+        const matchWords = score % GAME_MATCH_CONFIG.itemsPerMatch === 0 ? [] : state.matchWords;
+        return { ...state, score, matchWords, phase: 'correct' };
       }
       const lives = state.lives - 1;
       return {
@@ -70,8 +81,16 @@ export function spellingGameReducer(state: SpellingGameState, action: Action): S
         return state;
       }
       const [round, ...queue] = state.queue.length > 0 ? state.queue : action.freshRounds;
-      return { ...state, round, queue, wrongOptions: [], phase: 'choosing' };
+      return {
+        ...state,
+        round,
+        queue,
+        matchWords: [...state.matchWords, round.correct],
+        wrongOptions: [],
+        phase: 'choosing',
+      };
     }
+    // Recomeça a partida do início (RN-370)
     case 'restart':
       return initialSpellingState(action.freshRounds);
   }
@@ -79,18 +98,25 @@ export function spellingGameReducer(state: SpellingGameState, action: Action): S
 
 /**
  * Estado e regras do jogo Goblin Ortográfico. Não há tempo correndo: o jogo só anda quando o jogador
- * toca. Só os pontos das partidas completas ficam com o usuário (RN-313); o resto existe enquanto a
- * tela está aberta (RN-296). As palavras vêm do back: enquanto a lista está vazia, a partida
- * espera, e começa de novo quando ela chega.
+ * toca. O jogo começa na partida em que o jogador parou (`startMatch`, RN-370). Só os pontos e a
+ * partida alcançada ficam com o usuário (RN-313); o resto existe enquanto a tela está aberta
+ * (RN-296). As palavras vêm do back, em ordem aleatória, sem repetir dentro de uma partida:
+ * enquanto a lista está vazia, a partida espera, e começa de novo quando ela chega.
  */
-export function useSpellingGame(words: SpellingWord[], difficulty: GameDifficulty) {
+export function useSpellingGame(
+  words: SpellingWord[],
+  difficulty: GameDifficulty,
+  startMatch: number,
+) {
   const [state, dispatch] = useReducer(spellingGameReducer, words, (list) =>
     initialSpellingState(buildRounds(list)),
   );
+  const { matchWords } = state;
   const currentWord = state.round.correct;
   const matches = useGameMatches(state.score, undefined, {
     gameId: 'goblin-ortografico',
     difficulty,
+    startMatch,
   });
 
   // A lista chegou (ou mudou): começa a partida com ela
@@ -102,8 +128,9 @@ export function useSpellingGame(words: SpellingWord[], difficulty: GameDifficult
   }, [words]);
 
   const selectOption = useCallback((value: string) => dispatch({ type: 'answer', value }), []);
+  // A palavra da tentativa que acabou não abre a próxima
   const restart = useCallback(
-    () => dispatch({ type: 'restart', freshRounds: buildRounds(words, currentWord) }),
+    () => dispatch({ type: 'restart', freshRounds: buildRounds(words, [currentWord]) }),
     [words, currentWord],
   );
 
@@ -113,11 +140,11 @@ export function useSpellingGame(words: SpellingWord[], difficulty: GameDifficult
       return;
     }
     const timer = setTimeout(
-      () => dispatch({ type: 'next', freshRounds: buildRounds(words, currentWord) }),
+      () => dispatch({ type: 'next', freshRounds: buildRounds(words, matchWords) }),
       SPELLING_GAME_CONFIG.correctPauseMs,
     );
     return () => clearTimeout(timer);
-  }, [state.phase, words, currentWord]);
+  }, [state.phase, words, matchWords]);
 
   return {
     ...state,

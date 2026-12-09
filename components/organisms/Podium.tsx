@@ -35,6 +35,8 @@ export function Podium({ entries, unit }: Props) {
           height={BLOCK_HEIGHTS[entry.position]}
           highlighted={entry.position === 1}
           unit={unit}
+          avatarId={entry.avatarId}
+          backgroundId={entry.backgroundId}
         />
       ))}
     </View>

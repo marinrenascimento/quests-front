@@ -119,25 +119,31 @@ export function wordSearchReducer(state: WordSearchState, action: Action): WordS
 /**
  * Estado e regras do jogo Mago da Ciência. Não há vidas nem tempo: o jogo só termina quando o jogador
  * sai. Cada caça-palavras é uma partida: ao achar as 5 respostas, o jogador ganha 1 ponto e vem o
- * próximo sozinho. Só os pontos ficam com o usuário (RN-313); o resto existe enquanto a tela está
- * aberta (RN-308). As perguntas vêm do back: enquanto a lista está vazia, o jogo espera, e
- * começa de novo quando ela chega.
+ * próximo sozinho. O jogo começa na partida em que o jogador parou (`startMatch`, RN-370). Só os
+ * pontos e a partida alcançada ficam com o usuário (RN-313); o resto existe enquanto a tela está
+ * aberta (RN-308). As perguntas vêm do back, em ordem aleatória: as 5 de um caça-palavras são
+ * sempre diferentes. Enquanto a lista está vazia, o jogo espera, e começa de novo quando ela chega.
  */
 export function useWordSearchGame(
   bank: WordSearchQuestion[],
   level: WordSearchLevel,
   difficulty: GameDifficulty,
+  startMatch: number,
 ) {
   const [state, dispatch] = useReducer(wordSearchReducer, null, () => {
     const { puzzle, queue } = firstPuzzle(bank, level);
     return initialWordSearchState(puzzle, queue);
   });
   const { phase, queue, missCells } = state;
-  // Respostas achadas desde o começo: a cada caça-palavras completo, fecha uma partida
+  // Respostas achadas desde o começo: a cada caça-palavras completo, fecha uma partida.
+  // Ao completar, `completed` já conta as 5 respostas daquele caça-palavras, então as achadas
+  // (que continuam na tela durante o aviso) ficam de fora. Senão o total pularia de 4 para 10
+  // (2 partidas e 2 registros de uma vez) e cairia para 5 no próximo caça-palavras.
   const matches = useGameMatches(
-    state.completed * WORD_SEARCH_CONFIG.questionsPerPuzzle + state.foundLetters.length,
+    state.completed * WORD_SEARCH_CONFIG.questionsPerPuzzle +
+      (phase === 'completed' ? 0 : state.foundLetters.length),
     WORD_SEARCH_CONFIG.questionsPerPuzzle,
-    { gameId: 'mago-da-ciencia', difficulty },
+    { gameId: 'mago-da-ciencia', difficulty, startMatch },
   );
 
   // A lista chegou (ou mudou): começa de novo com ela

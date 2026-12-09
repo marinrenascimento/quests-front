@@ -1,26 +1,28 @@
-import { ImageSourcePropType, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Avatar } from '@/components/atoms/Avatar';
 import { TrimmedImage } from '@/components/atoms/TrimmedImage';
+import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { FontFamily, Palette } from '@/constants/theme';
 import { formatThousands } from '@/utils/formatNumber';
-import type { TrimmedImageSpec } from '@/utils/trimmedImage';
 
 type Props = {
   coins: number;
   userName: string;
   /** Avatar escolhido pelo usuário */
-  avatar: TrimmedImageSpec;
+  avatarId: string;
   /** Fundo escolhido pelo usuário, atrás do avatar. Sem ele, o círculo fica branco. */
-  background?: ImageSourcePropType;
+  backgroundId?: string;
   onPress?: () => void;
 };
+
+/** Diâmetro do círculo do avatar, em dp */
+const AVATAR_SIZE = 26;
 
 // Área visível de sacolaDeMoedas.png (1024 x 1024, com margem transparente)
 const BAG_IMAGE_SIZE = { width: 1024, height: 1024 };
 const BAG_CONTENT = { x: 195, y: 219, width: 607, height: 624 };
 
-export function CoinsUserPill({ coins, userName, avatar, background, onPress }: Props) {
+export function CoinsUserPill({ coins, userName, avatarId, backgroundId, onPress }: Props) {
   const formattedCoins = formatThousands(coins);
 
   return (
@@ -43,7 +45,7 @@ export function CoinsUserPill({ coins, userName, avatar, background, onPress }: 
             {userName}
           </Text>
         </View>
-        <Avatar character={avatar} background={background} />
+        <UserAvatar avatarId={avatarId} backgroundId={backgroundId} size={AVATAR_SIZE} />
       </View>
       {/* A sacola fica por cima da borda esquerda da pílula e sai um pouco para fora */}
       <TrimmedImage

@@ -1,26 +1,12 @@
 import { Redirect } from 'expo-router';
-import { useEffect, useState } from 'react';
 
 import { useUser } from '@/hooks/useUser';
 
 // Primeira tela do app: com sessão guardada ("Lembrar de Mim") e ainda válida, vai direto para a
-// Home; senão, para o login (RN-001, RN-002).
+// Home; senão, para o login (RN-001, RN-002). Quem abre a sessão guardada é o UserProvider.
 export default function Index() {
-  const { restoreSession } = useUser();
-  const [target, setTarget] = useState<'/(tabs)' | '/login' | null>(null);
+  const { token, sessionChecked } = useUser();
 
-  useEffect(() => {
-    let active = true;
-    restoreSession()
-      .catch(() => false)
-      .then((restored) => {
-        if (active) setTarget(restored ? '/(tabs)' : '/login');
-      });
-    return () => {
-      active = false;
-    };
-  }, [restoreSession]);
-
-  if (!target) return null;
-  return <Redirect href={target} />;
+  if (!sessionChecked) return null;
+  return <Redirect href={token ? '/(tabs)' : '/login'} />;
 }

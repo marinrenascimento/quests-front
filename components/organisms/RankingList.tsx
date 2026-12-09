@@ -42,6 +42,8 @@ export function RankingList({ entries, unit }: Props) {
           points={item.points}
           level={rankLevelForCoins(item.points)}
           unit={unit}
+          avatarId={item.avatarId}
+          backgroundId={item.backgroundId}
         />
       )}
       style={[styles.list, { height: LIST_HEIGHT * unit }, webScrollbar]}

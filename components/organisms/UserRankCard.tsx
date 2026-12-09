@@ -3,17 +3,14 @@ import { StyleSheet, View } from 'react-native';
 import { LevelIcon } from '@/components/atoms/LevelIcon';
 import { PixelNumber } from '@/components/atoms/PixelNumber';
 import { PixelText } from '@/components/atoms/PixelText';
-import { TrimmedImage } from '@/components/atoms/TrimmedImage';
+import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { RANK_LEVEL_LABELS, rankLevelForCoins, RankingEntry } from '@/constants/ranking';
 import { Palette } from '@/constants/theme';
 import { formatThousands } from '@/utils/formatNumber';
-import { TrimmedImageSpec } from '@/utils/trimmedImage';
 
 type Props = {
-  /** Posição, nome, pontuação e nível do usuário logado */
+  /** Posição, nome, pontuação, nível, avatar e fundo do usuário logado */
   entry: RankingEntry;
-  /** Avatar do usuário (PNG com margem transparente) */
-  avatar: TrimmedImageSpec;
   /** dp equivalentes a 1px do mockup do Rank */
   unit: number;
 };
@@ -41,8 +38,11 @@ const ICON_SIZE = 35.7;
 /** Menor tamanho (dp) do nome do nível, para continuar legível em telas baixas */
 const MIN_LEVEL_FONT = 5;
 
-/** Cartão do usuário logado: posição no canto, avatar grande, nome, pontuação, nível e ícone. */
-export function UserRankCard({ entry, avatar, unit }: Props) {
+/**
+ * Cartão do usuário logado: posição no canto, avatar grande (com o fundo escolhido, como no
+ * TopBar), nome, pontuação, nível e ícone.
+ */
+export function UserRankCard({ entry, unit }: Props) {
   const level = rankLevelForCoins(entry.points);
 
   return (
@@ -59,11 +59,10 @@ export function UserRankCard({ entry, avatar, unit }: Props) {
       <View style={[styles.position, { top: POSITION_TOP * unit, left: POSITION_LEFT * unit }]}>
         <PixelNumber number={entry.position} size={POSITION_SIZE * unit} />
       </View>
-      <TrimmedImage
-        source={avatar.source}
-        imageSize={avatar.imageSize}
-        content={avatar.content}
-        style={{ height: AVATAR_HEIGHT * unit }}
+      <UserAvatar
+        avatarId={entry.avatarId}
+        backgroundId={entry.backgroundId}
+        size={AVATAR_HEIGHT * unit}
         accessibilityLabel={`Avatar de ${entry.name}`}
       />
       <PixelText

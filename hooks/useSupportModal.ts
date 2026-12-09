@@ -16,9 +16,9 @@ export function useSupportModal(content: SupportModalContent) {
     modalProps: {
       visible,
       title: content.title,
-      highlight: content.email,
-      // O e-mail fica inteiro numa linha (a fonte diminui), sem quebrar o ".com" para baixo
-      highlightLines: 1,
+      // O e-mail não cabe numa linha só: quebra logo depois do "@" ("usuario@" / "dominio.com")
+      highlight: content.email.replace('@', '@\n'),
+      highlightLines: 2,
       description: content.description,
       confirmLabel: content.closeLabel,
       onConfirm: close,

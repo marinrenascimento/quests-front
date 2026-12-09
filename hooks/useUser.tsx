@@ -11,11 +11,10 @@ import {
 } from 'react';
 
 import {
-  BACKGROUNDS,
-  BASIC_AVATARS,
+  avatarById,
+  backgroundById,
   DEFAULT_AVATAR_ID,
   ProfileImageOption,
-  UPGRADED_AVATARS,
 } from '@/constants/profile';
 import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { ApiError, apiRequest, setUnauthorizedHandler } from '@/utils/api';
@@ -54,17 +53,18 @@ type UserData = {
   setTwoFactorEnabled: (enabled: boolean) => void;
   /** Token da sessão (Bearer), para as chamadas ao back. Sem sessão: null. */
   token: string | null;
+  /**
+   * Se já tentou abrir a sessão guardada (RN-002). Antes disso, `token` nulo não quer dizer que
+   * não há sessão: quem exige login espera esta flag antes de mandar para o login.
+   */
+  sessionChecked: boolean;
   /** Começa a sessão com a resposta do login. Com "Lembrar de Mim", guarda o token no aparelho. */
   signIn: (session: LoginResponse, remember: boolean) => Promise<void>;
   /** Encerra a sessão e apaga o token guardado (RN-002) */
   signOut: () => Promise<void>;
-  /** Abre a sessão guardada, se houver e ainda valer. Devolve se deu certo (RN-002). */
-  restoreSession: () => Promise<boolean>;
 };
 
 const UserContext = createContext<UserData | null>(null);
-
-const ALL_AVATARS = [...BASIC_AVATARS, ...UPGRADED_AVATARS];
 
 type Props = {
   children: ReactNode;
@@ -87,6 +87,7 @@ export function UserProvider({ children }: Props) {
   const [avatarId, setAvatarId] = useState(DEFAULT_AVATAR_ID);
   const [backgroundId, setBackgroundId] = useState<string | undefined>(undefined);
   const [twoFactorEnabled, setTwoFactor] = useState(false);
+  const [sessionChecked, setSessionChecked] = useState(false);
 
   const changeToken = useCallback((value: string | null) => {
     tokenRef.current = value;
@@ -148,6 +149,14 @@ export function UserProvider({ children }: Props) {
       return false;
     }
   }, [applyUser, changeToken]);
+
+  // Abre a sessão guardada uma vez, ao abrir o app, qualquer que seja a rota: no navegador, recarregar
+  // a página em /rank ou /help não passa pela tela inicial (app/index.tsx)
+  useEffect(() => {
+    restoreSession()
+      .catch(() => false)
+      .finally(() => setSessionChecked(true));
+  }, [restoreSession]);
 
   // Token vencido no meio do uso (ou conta excluída em outro aparelho): volta para o login
   useEffect(() => {
@@ -240,8 +249,8 @@ export function UserProvider({ children }: Props) {
       setCoins,
       avatarId,
       backgroundId,
-      avatar: ALL_AVATARS.find((item) => item.id === avatarId) ?? BASIC_AVATARS[0],
-      background: BACKGROUNDS.find((item) => item.id === backgroundId),
+      avatar: avatarById(avatarId),
+      background: backgroundById(backgroundId),
       twoFactorEnabled,
       updateAccount,
       changePassword,
@@ -251,9 +260,9 @@ export function UserProvider({ children }: Props) {
       selectBackground,
       setTwoFactorEnabled,
       token,
+      sessionChecked,
       signIn,
       signOut,
-      restoreSession,
     }),
     [
       name,
@@ -271,9 +280,9 @@ export function UserProvider({ children }: Props) {
       selectBackground,
       setTwoFactorEnabled,
       token,
+      sessionChecked,
       signIn,
       signOut,
-      restoreSession,
     ],
   );
 

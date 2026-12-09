@@ -47,6 +47,12 @@ export function rankLevelForCoins(coins: number): RankLevel {
   return RANK_LEVEL_ORDER[Math.floor(levelForCoins(coins) / LEVELS_PER_TIER)];
 }
 
+/**
+ * O Rank mostra só os 20 primeiros (RN-099): o back limita a consulta, e a lista termina no 20º.
+ * A coluna da posição tem a largura do maior número da lista.
+ */
+export const RANKING_SIZE = 20;
+
 /** Um jogador no ranking. A faixa de nível sai das moedas (rankLevelForCoins). */
 export type RankingEntry = {
   id: string;
@@ -54,4 +60,7 @@ export type RankingEntry = {
   name: string;
   /** Moedas acumuladas */
   points: number;
+  /** Avatar e fundo escolhidos no Perfil; sem escolha, o padrão (UserAvatar) */
+  avatarId: string | null;
+  backgroundId: string | null;
 };

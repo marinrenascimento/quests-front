@@ -1,8 +1,8 @@
-import { ImageSourcePropType, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Avatar } from '@/components/atoms/Avatar';
 import { PixelNumber } from '@/components/atoms/PixelNumber';
 import { PixelText } from '@/components/atoms/PixelText';
+import { UserAvatar } from '@/components/atoms/UserAvatar';
 import { Palette } from '@/constants/theme';
 
 type Props = {
@@ -14,8 +14,9 @@ type Props = {
   highlighted?: boolean;
   /** dp equivalentes a 1px do mockup do Rank */
   unit: number;
-  // TODO: avatar real do jogador. Sem imagem, fica só o círculo.
-  avatarSource?: ImageSourcePropType;
+  /** Avatar e fundo escolhidos pelo jogador; sem escolha, o padrão */
+  avatarId: string | null;
+  backgroundId: string | null;
 };
 
 // Medidas do mockup do Rank, em px
@@ -39,15 +40,17 @@ export function PodiumColumn({
   height,
   highlighted = false,
   unit,
-  avatarSource,
+  avatarId,
+  backgroundId,
 }: Props) {
   return (
     <View style={[styles.column, { width: COLUMN_WIDTH * unit }]}>
-      <Avatar
+      {/* Sem fundo escolhido, o círculo fica no verde sálvia do pódio */}
+      <UserAvatar
+        avatarId={avatarId}
+        backgroundId={backgroundId}
         size={AVATAR_SIZE * unit}
         color={Palette.sage}
-        showSilhouette={false}
-        source={avatarSource}
       />
       <PixelText
         size={NAME_SIZE * unit}

@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
@@ -53,6 +53,11 @@ export default function ProfileScreen() {
     router.dismissAll();
     router.replace('/login');
   };
+
+  // Exige login, como as abas: aberto direto (ex.: recarregar /perfil no navegador), espera a
+  // sessão guardada; sem sessão, vai para o login (RN-002)
+  if (!user.sessionChecked) return null;
+  if (!user.token) return <Redirect href="/login" />;
 
   return (
     <>

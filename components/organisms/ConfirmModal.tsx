@@ -18,8 +18,8 @@ type Props = {
    */
   highlight?: string;
   /**
-   * Máximo de linhas do destaque (padrão: 2). Com 1 (ex.: um e-mail, que não deve quebrar), a
-   * fonte diminui até o texto inteiro caber numa linha.
+   * Máximo de linhas do destaque (padrão: 2). Se o texto não couber, a fonte diminui (no
+   * celular). Quebras de linha no texto ("\n") são respeitadas.
    */
   highlightLines?: number;
   /**

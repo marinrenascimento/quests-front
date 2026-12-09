@@ -1,4 +1,4 @@
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
 import React from 'react';
 
 import { HapticTab } from '@/components/haptic-tab';
@@ -6,9 +6,16 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { SubjectsProvider } from '@/hooks/useSubjects';
+import { useUser } from '@/hooks/useUser';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const { token, sessionChecked } = useUser();
+
+  // As abas exigem login. Aberta direto (ex.: recarregar /rank no navegador), espera o
+  // UserProvider abrir a sessão guardada; sem sessão, vai para o login (RN-002).
+  if (!sessionChecked) return null;
+  if (!token) return <Redirect href="/login" />;
 
   // Catálogo de disciplinas e conteúdos compartilhado por Meus Decks e Minhas Provas
   return (

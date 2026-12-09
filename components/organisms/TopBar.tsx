@@ -23,7 +23,7 @@ const LOGO_CONTENT = { x: 117, y: 325, width: 795, height: 271 };
 
 export function TopBar({ activeTab, onTabPress, onUserPress }: Props) {
   const insets = useSafeAreaInsets();
-  const { name, coins, avatar, background } = useUser();
+  const { name, coins, avatarId, backgroundId } = useUser();
   const openProfile = useOpenProfile();
 
   return (
@@ -43,8 +43,8 @@ export function TopBar({ activeTab, onTabPress, onUserPress }: Props) {
         <CoinsUserPill
           coins={coins}
           userName={name}
-          avatar={avatar.image}
-          background={background?.image.source}
+          avatarId={avatarId}
+          backgroundId={backgroundId}
           onPress={onUserPress ?? openProfile}
         />
       </View>

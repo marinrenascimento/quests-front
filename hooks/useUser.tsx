@@ -34,7 +34,6 @@ type UserData = {
   backgroundId?: string;
   avatar: ProfileImageOption;
   background?: ProfileImageOption;
-  twoFactorEnabled: boolean;
   /**
    * Salva o nome e o e-mail no back (trocar o e-mail pede a senha, RN-332). Lança ApiError com o
    * erro de cada campo (ex.: e-mail em uso, senha incorreta).
@@ -42,15 +41,10 @@ type UserData = {
   updateAccount: (account: { name: string; email: string; password?: string }) => Promise<void>;
   /** Troca a senha no back, que confere a atual (RN-333). Lança ApiError com o erro do campo. */
   changePassword: (passwords: { currentPassword: string; newPassword: string }) => Promise<void>;
-  /** Exclui a conta no back, que confere a senha (RN-339), e encerra a sessão */
-  deleteAccount: (password: string) => Promise<void>;
-  /** Pede a exportação dos dados (RN-338). Lança ApiError: o back ainda não oferece (501). */
-  requestDataExport: () => Promise<void>;
   /** Escolhas do Perfil: mudam na hora e voltam ao valor anterior se o back recusar */
   selectAvatar: (id: string) => void;
   /** Sem id: tira o fundo */
   selectBackground: (id?: string) => void;
-  setTwoFactorEnabled: (enabled: boolean) => void;
   /** Token da sessão (Bearer), para as chamadas ao back. Sem sessão: null. */
   token: string | null;
   /**
@@ -86,7 +80,6 @@ export function UserProvider({ children }: Props) {
   const [coins, setCoins] = useState(0);
   const [avatarId, setAvatarId] = useState(DEFAULT_AVATAR_ID);
   const [backgroundId, setBackgroundId] = useState<string | undefined>(undefined);
-  const [twoFactorEnabled, setTwoFactor] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
 
   const changeToken = useCallback((value: string | null) => {
@@ -101,7 +94,6 @@ export function UserProvider({ children }: Props) {
     setCoins(user.coins);
     setAvatarId(user.avatarId ?? DEFAULT_AVATAR_ID);
     setBackgroundId(user.backgroundId ?? undefined);
-    setTwoFactor(user.twoFactorEnabled);
   }, []);
 
   const reset = useCallback(() => {
@@ -111,7 +103,6 @@ export function UserProvider({ children }: Props) {
     setCoins(0);
     setAvatarId(DEFAULT_AVATAR_ID);
     setBackgroundId(undefined);
-    setTwoFactor(false);
   }, []);
 
   const signIn = useCallback(
@@ -188,18 +179,6 @@ export function UserProvider({ children }: Props) {
     [],
   );
 
-  const deleteAccount = useCallback(
-    async (password: string) => {
-      await apiRequest('/me', { method: 'DELETE', body: { password }, token: tokenRef.current });
-      await signOut();
-    },
-    [signOut],
-  );
-
-  const requestDataExport = useCallback(async () => {
-    await apiRequest('/me/data-export', { method: 'POST', token: tokenRef.current });
-  }, []);
-
   /** Muda na hora e salva; se o back recusar, volta ao valor anterior e mostra o aviso */
   const saveChoice = useCallback(
     async (path: string, body: unknown, rollback: () => void) => {
@@ -231,15 +210,6 @@ export function UserProvider({ children }: Props) {
     [backgroundId, saveChoice],
   );
 
-  const setTwoFactorEnabled = useCallback(
-    (enabled: boolean) => {
-      const previous = twoFactorEnabled;
-      setTwoFactor(enabled);
-      saveChoice('/me/two-factor', { enabled }, () => setTwoFactor(previous));
-    },
-    [twoFactorEnabled, saveChoice],
-  );
-
   const value = useMemo(
     () => ({
       name,
@@ -251,14 +221,10 @@ export function UserProvider({ children }: Props) {
       backgroundId,
       avatar: avatarById(avatarId),
       background: backgroundById(backgroundId),
-      twoFactorEnabled,
       updateAccount,
       changePassword,
-      deleteAccount,
-      requestDataExport,
       selectAvatar,
       selectBackground,
-      setTwoFactorEnabled,
       token,
       sessionChecked,
       signIn,
@@ -271,14 +237,10 @@ export function UserProvider({ children }: Props) {
       coins,
       avatarId,
       backgroundId,
-      twoFactorEnabled,
       updateAccount,
       changePassword,
-      deleteAccount,
-      requestDataExport,
       selectAvatar,
       selectBackground,
-      setTwoFactorEnabled,
       token,
       sessionChecked,
       signIn,

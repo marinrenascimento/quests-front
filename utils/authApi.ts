@@ -13,7 +13,6 @@ export type ApiUser = {
   avatarId: string;
   backgroundId: string | null;
   streakDays: number;
-  twoFactorEnabled: boolean;
 };
 
 export type LoginResponse = {

@@ -5,20 +5,17 @@ import { ConfirmModal } from '@/components/organisms/ConfirmModal';
 import { ProfileTemplate } from '@/components/templates/ProfileTemplate';
 import { BACK_LABEL } from '@/constants/helpContent';
 import {
-  DELETE_ACCOUNT_CONFIRM_CONTENT,
   DISCARD_PROFILE_CONFIRM_CONTENT,
-  EXPORT_DATA_CONFIRM_CONTENT,
   LOGOUT_CONFIRM_CONTENT,
   PROFILE_CONTENT,
 } from '@/constants/profile';
-import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { useLeaveConfirm } from '@/hooks/useLeaveConfirm';
 import { useProfileForm } from '@/hooks/useProfileForm';
 import { useSubmitGuard } from '@/hooks/useSubmitGuard';
 import { useUser } from '@/hooks/useUser';
 
 /** Modal aberto na tela */
-type ConfirmKind = 'leave' | 'export' | 'delete' | 'logout';
+type ConfirmKind = 'leave' | 'logout';
 
 /**
  * Perfil, aberto pela pílula do TopBar (regras: RN-330 a RN-342). Fica por cima das abas, na pilha
@@ -28,7 +25,6 @@ export default function ProfileScreen() {
   const router = useRouter();
   const user = useUser();
   const form = useProfileForm();
-  const { showError } = useErrorNotice();
   const guard = useSubmitGuard();
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -78,8 +74,6 @@ export default function ProfileScreen() {
             }
           })
         }
-        onExportData={() => setConfirm('export')}
-        onDeleteAccount={() => setConfirm('delete')}
         onLogout={() => setConfirm('logout')}
         toastMessage={toastMessage}
         onToastHide={hideToast}
@@ -98,51 +92,6 @@ export default function ProfileScreen() {
           leave();
         }}
         onCancel={closeConfirm}
-      />
-      <ConfirmModal
-        visible={confirm === 'export'}
-        title={EXPORT_DATA_CONFIRM_CONTENT.title}
-        highlight={user.email}
-        highlightLines={1}
-        confirmLabel={EXPORT_DATA_CONFIRM_CONTENT.confirmLabel}
-        cancelLabel={EXPORT_DATA_CONFIRM_CONTENT.cancelLabel}
-        onConfirm={() => {
-          closeConfirm();
-          // O back envia o arquivo por e-mail. Enquanto ele não oferece (501), o aviso explica.
-          user
-            .requestDataExport()
-            .then(() => setToastMessage(PROFILE_CONTENT.exportToast))
-            .catch(showError);
-        }}
-        onCancel={closeConfirm}
-      />
-      <ConfirmModal
-        visible={confirm === 'delete'}
-        title={DELETE_ACCOUNT_CONFIRM_CONTENT.title}
-        description={DELETE_ACCOUNT_CONFIRM_CONTENT.description}
-        passwordField={{
-          label: DELETE_ACCOUNT_CONFIRM_CONTENT.passwordLabel,
-          placeholder: DELETE_ACCOUNT_CONFIRM_CONTENT.passwordPlaceholder,
-          value: form.deletePassword,
-          onChangeText: form.setDeletePassword,
-          error: form.deletePasswordError,
-        }}
-        confirmLabel={DELETE_ACCOUNT_CONFIRM_CONTENT.confirmLabel}
-        cancelLabel={DELETE_ACCOUNT_CONFIRM_CONTENT.cancelLabel}
-        onConfirm={() =>
-          guard(async () => {
-            // Exclui no back, que confere a senha; senha errada aparece abaixo do campo
-            if (!(await form.deleteAccount())) {
-              return;
-            }
-            closeConfirm();
-            goToLogin();
-          })
-        }
-        onCancel={() => {
-          closeConfirm();
-          form.clearDeletePassword();
-        }}
       />
       <ConfirmModal
         visible={confirm === 'logout'}

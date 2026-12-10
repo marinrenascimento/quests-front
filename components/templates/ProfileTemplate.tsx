@@ -4,7 +4,6 @@ import { Toast } from '@/components/molecules/Toast';
 import { HelpLayout } from '@/components/organisms/HelpLayout';
 import { ImagePickerCard } from '@/components/organisms/ImagePickerCard';
 import { ProfileFormCard } from '@/components/organisms/ProfileFormCard';
-import { ProfileSecurityCard } from '@/components/organisms/ProfileSecurityCard';
 import { ProfileSummaryCard } from '@/components/organisms/ProfileSummaryCard';
 import { TopBar } from '@/components/organisms/TopBar';
 import {
@@ -27,8 +26,6 @@ type Props = {
   form: ProfileFormState;
   onSaveAccount: () => void;
   onSavePassword: () => void;
-  onExportData: () => void;
-  onDeleteAccount: () => void;
   onLogout: () => void;
   /** Aviso no topo do conteúdo. Sem mensagem, não aparece. */
   toastMessage: string | null;
@@ -43,7 +40,8 @@ const AVATAR_TILE_FILL = 0.84;
 
 /**
  * Template do Perfil, aberto pela pílula do TopBar: resumo da conta, edição do nome e do e-mail,
- * troca de senha, escolha do avatar e do fundo, privacidade e segurança e, por fim, "Sair da Conta".
+ * troca de senha, escolha do avatar e do fundo e, por fim, "Sair da Conta" (o cartão "Privacidade e
+ * Segurança" saiu da tela, RN-345).
  * O conteúdo rola e encolhe acima do teclado.
  */
 export function ProfileTemplate({
@@ -51,8 +49,6 @@ export function ProfileTemplate({
   form,
   onSaveAccount,
   onSavePassword,
-  onExportData,
-  onDeleteAccount,
   onLogout,
   toastMessage,
   onToastHide,
@@ -206,18 +202,6 @@ export function ProfileTemplate({
           onSelect: () => user.selectBackground(undefined),
         }}
         selectedIcon={content.selectedIcon}
-      />
-      <ProfileSecurityCard
-        title={content.securityTitle}
-        twoFactorLabel={content.twoFactorLabel}
-        twoFactorText={content.twoFactorText}
-        twoFactorEnabled={user.twoFactorEnabled}
-        onTwoFactorChange={user.setTwoFactorEnabled}
-        dataText={content.dataText}
-        exportLabel={content.exportLabel}
-        deleteLabel={content.deleteLabel}
-        onExport={onExportData}
-        onDelete={onDeleteAccount}
       />
       <IconTextButton label={content.logoutLabel} icon={content.logoutIcon} onPress={onLogout} />
     </HelpLayout>

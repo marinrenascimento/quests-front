@@ -290,12 +290,6 @@ export const PROFILE_CONTENT = {
   noBackgroundIcon: 'image-off-outline' as IconName,
   selectedIcon: 'check-circle' as IconName,
 
-  securityTitle: 'Privacidade e Segurança',
-  twoFactorLabel: 'Autenticação em Duas Etapas',
-  twoFactorText: 'Recomendamos ativar para aumentar a segurança da sua conta.',
-  dataText: 'Você pode pedir uma cópia de todos os seus dados ou excluir a sua conta.',
-  exportLabel: 'Exportar Dados',
-  deleteLabel: 'Excluir Conta',
   logoutLabel: 'Sair da Conta',
   logoutIcon: 'logout' as IconName,
 
@@ -303,7 +297,6 @@ export const PROFILE_CONTENT = {
   cancelLabel: 'Cancelar',
   accountSavedToast: 'Dados Salvos com Sucesso!',
   passwordSavedToast: 'Senha Alterada com Sucesso!',
-  exportToast: 'Pedido de Exportação Registrado!',
 };
 
 export type ProfileContent = typeof PROFILE_CONTENT;
@@ -311,24 +304,6 @@ export type ProfileContent = typeof PROFILE_CONTENT;
 /** Modal ao sair do Perfil com alteração não salva */
 export const DISCARD_PROFILE_CONFIRM_CONTENT = {
   title: 'Tem Certeza que Deseja Sair sem Salvar as Alterações?',
-  confirmLabel: 'Sim',
-  cancelLabel: 'Não',
-};
-
-/** Modal de "Exportar Dados" (o destaque é o e-mail que recebe o arquivo) */
-export const EXPORT_DATA_CONFIRM_CONTENT = {
-  title: 'Deseja Receber os Seus Dados Neste E-mail?',
-  confirmLabel: 'Sim',
-  cancelLabel: 'Não',
-};
-
-/** Modal de "Excluir Conta": pede a senha para confirmar */
-export const DELETE_ACCOUNT_CONFIRM_CONTENT = {
-  title: 'Tem Certeza que Deseja Excluir a Sua Conta?',
-  description: 'Todos os seus decks, provas e moedas serão apagados, sem possibilidade de volta.',
-  passwordLabel: 'Sua Senha',
-  passwordPlaceholder: 'Digite a Sua Senha para Confirmar',
-  passwordRequired: 'Informe a Sua Senha para Excluir a Conta.',
   confirmLabel: 'Sim',
   cancelLabel: 'Não',
 };

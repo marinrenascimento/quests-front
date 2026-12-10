@@ -154,16 +154,6 @@ export const PRIVACY_TOPIC: HelpTopic = {
       title: 'Como protegemos seus dados',
       text: 'Todos os dados são criptografados em trânsito (TLS) e em repouso. Seus dados de estudo ficam armazenados de forma segura e nunca são compartilhados com terceiros sem seu consentimento.',
     },
-    {
-      id: 'exportar-excluir',
-      title: 'Exportar ou excluir seus dados',
-      text: 'Você tem direito a solicitar a exportação de todos os seus dados em formato legível ou a exclusão completa da sua conta, que pede a sua senha. Acesse Perfil > Privacidade e Segurança.',
-    },
-    {
-      id: '2fa',
-      title: 'Autenticação em duas etapas',
-      text: 'Recomendamos ativar a autenticação em duas etapas (2FA) para aumentar a segurança da sua conta. Vá em Perfil > Privacidade e Segurança e marque a opção.',
-    },
   ],
 };
 

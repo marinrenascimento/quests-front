@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { DELETE_ACCOUNT_CONFIRM_CONTENT, PROFILE_CONTENT } from '@/constants/profile';
+import { PROFILE_CONTENT } from '@/constants/profile';
 import { useErrorNotice } from '@/hooks/useErrorNotice';
 import { useUser } from '@/hooks/useUser';
 import { ApiError } from '@/utils/api';
@@ -31,8 +31,6 @@ export function useProfileForm() {
   const [accountErrors, setAccountErrors] = useState<Errors<AccountField>>({});
   const [passwords, setPasswords] = useState(EMPTY_PASSWORDS);
   const [passwordErrors, setPasswordErrors] = useState<Errors<PasswordField>>({});
-  const [deletePassword, setDeletePasswordValue] = useState('');
-  const [deletePasswordError, setDeletePasswordError] = useState<string | undefined>(undefined);
 
   const emailChanged = email.trim() !== user.email;
   const accountChanged = name.trim() !== user.name || emailChanged;
@@ -46,8 +44,6 @@ export function useProfileForm() {
     emailChanged,
     accountErrors,
     accountChanged,
-    deletePassword,
-    deletePasswordError,
     passwords,
     passwordErrors,
     passwordChanged,
@@ -69,36 +65,6 @@ export function useProfileForm() {
     setEmailPassword: (text: string) => {
       setEmailPassword(text);
       setAccountErrors((prev) => ({ ...prev, emailPassword: undefined }));
-    },
-    setDeletePassword: (text: string) => {
-      setDeletePasswordValue(text);
-      setDeletePasswordError(undefined);
-    },
-    /** Limpa a senha ao fechar o modal de excluir a conta */
-    clearDeletePassword: () => {
-      setDeletePasswordValue('');
-      setDeletePasswordError(undefined);
-    },
-    /**
-     * Confere se a senha foi digitada e exclui a conta no back, que confere a senha (RN-339) e
-     * encerra a sessão. Senha errada aparece abaixo do campo. Devolve se excluiu.
-     */
-    deleteAccount: async (): Promise<boolean> => {
-      if (!deletePassword) {
-        setDeletePasswordError(DELETE_ACCOUNT_CONFIRM_CONTENT.passwordRequired);
-        return false;
-      }
-      try {
-        await user.deleteAccount(deletePassword);
-        return true;
-      } catch (err) {
-        if (err instanceof ApiError && err.fields.password) {
-          setDeletePasswordError(err.fields.password);
-        } else {
-          showError(err);
-        }
-        return false;
-      }
     },
     setPassword: (field: PasswordField, text: string) => {
       setPasswords((prev) => ({ ...prev, [field]: text }));

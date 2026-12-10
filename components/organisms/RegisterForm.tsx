@@ -7,7 +7,13 @@ import { PrimaryButton } from '@/components/atoms/PrimaryButton';
 import { SecondaryButton } from '@/components/atoms/SecondaryButton';
 import { Title } from '@/components/atoms/Title';
 import { FormField } from '@/components/molecules/FormField';
-import { isValidEmail, isValidPassword } from '@/utils/validation';
+import {
+  hasValidUsernameChars,
+  hasValidUsernameLength,
+  isValidEmail,
+  isValidPassword,
+  USERNAME_MAX_LENGTH,
+} from '@/utils/validation';
 
 export type RegisterValues = {
   name: string;
@@ -51,7 +57,13 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress, se
   function handleSubmit() {
     const nextErrors: Errors = {};
     if (!name.trim()) nextErrors.name = 'Informe o Seu Nome.';
+    // RN-011: de 5 a 15 caracteres, só letras, números e "_", sem começar com "_"
     if (!username.trim()) nextErrors.username = 'Informe o Seu Usuário.';
+    else if (!hasValidUsernameLength(username.trim())) {
+      nextErrors.username = 'O Usuário Precisa Ter de 5 a 15 Caracteres.';
+    } else if (!hasValidUsernameChars(username.trim())) {
+      nextErrors.username = 'Use Só Letras, Números e _ (Sem Começar com _).';
+    }
     if (!email.trim()) nextErrors.email = 'Informe o Seu E-mail.';
     else if (!isValidEmail(email.trim())) nextErrors.email = 'Digite um E-mail Válido.';
     if (!password) nextErrors.password = 'Informe a Sua Senha.';
@@ -103,6 +115,7 @@ export function RegisterForm({ onSubmit, onLoginPress, onForgotPasswordPress, se
             clearError('username');
           }}
           error={errors.username}
+          maxLength={USERNAME_MAX_LENGTH}
           autoCapitalize="none"
           autoCorrect={false}
           // Diz ao navegador qual é o usuário: sem isso, ele salvava o e-mail no lugar

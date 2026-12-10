@@ -6,7 +6,7 @@ import { ReportHeader } from '@/components/molecules/ReportHeader';
 import { FlashcardForm } from '@/components/organisms/FlashcardForm';
 import { HelpLayout } from '@/components/organisms/HelpLayout';
 import { TopBar } from '@/components/organisms/TopBar';
-import type { FlashcardFormContent } from '@/constants/decks';
+import { CARD_SIDE_MAX_LENGTH, type FlashcardFormContent } from '@/constants/decks';
 import type { FlashcardFormState } from '@/hooks/useFlashcardForm';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
 import { useTopBarNavigation } from '@/hooks/useTopBarNavigation';
@@ -88,6 +88,7 @@ export function FlashcardFormTemplate({
             value: form.front,
             onChangeText: form.setFront,
             error: form.errors.front,
+            maxLength: CARD_SIDE_MAX_LENGTH,
           }}
           back={{
             label: content.backSideLabel,
@@ -95,6 +96,7 @@ export function FlashcardFormTemplate({
             value: form.back,
             onChangeText: form.setBack,
             error: form.errors.back,
+            maxLength: CARD_SIDE_MAX_LENGTH,
             onFocus: () => {
               backFocused.current = true;
             },

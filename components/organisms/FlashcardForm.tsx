@@ -13,6 +13,8 @@ type TextField = {
   onChangeText: (text: string) => void;
   /** Mensagem de erro abaixo do campo (opcional) */
   error?: string;
+  /** Máximo de caracteres (opcional): o campo não deixa digitar além */
+  maxLength?: number;
   /** Foco do campo (opcional), ex.: para rolar até os botões quando eles aparecem */
   onFocus?: () => void;
   onBlur?: () => void;
@@ -72,6 +74,7 @@ export function FlashcardForm({
           value={front.value}
           onChangeText={front.onChangeText}
           error={front.error}
+          maxLength={front.maxLength}
           onFocus={front.onFocus}
           onBlur={front.onBlur}
           autoCapitalize="sentences"
@@ -86,6 +89,7 @@ export function FlashcardForm({
           value={back.value}
           onChangeText={back.onChangeText}
           error={back.error}
+          maxLength={back.maxLength}
           onFocus={back.onFocus}
           onBlur={back.onBlur}
           autoCapitalize="sentences"

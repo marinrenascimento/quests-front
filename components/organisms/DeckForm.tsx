@@ -10,6 +10,8 @@ type Field = {
   onChangeText: (text: string) => void;
   /** Mensagem de erro abaixo do campo (opcional) */
   error?: string;
+  /** Máximo de caracteres (opcional): o campo não deixa digitar além */
+  maxLength?: number;
 };
 
 type Props = {
@@ -49,6 +51,7 @@ export function DeckForm({ name, description }: Props) {
           value={description.value}
           onChangeText={description.onChangeText}
           error={description.error}
+          maxLength={description.maxLength}
           autoCapitalize="sentences"
           multiline
         />

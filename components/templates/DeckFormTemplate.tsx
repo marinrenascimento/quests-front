@@ -6,7 +6,12 @@ import { DeckForm } from '@/components/organisms/DeckForm';
 import { HelpLayout } from '@/components/organisms/HelpLayout';
 import { LinkedCardsSection } from '@/components/organisms/LinkedCardsSection';
 import { TopBar } from '@/components/organisms/TopBar';
-import { DeckFormContent, LinkedCard, linkedCardLabel } from '@/constants/decks';
+import {
+  DECK_DESCRIPTION_MAX_LENGTH,
+  DeckFormContent,
+  LinkedCard,
+  linkedCardLabel,
+} from '@/constants/decks';
 import type { DeckFormState } from '@/hooks/useDeckForm';
 import { useTopBarNavigation } from '@/hooks/useTopBarNavigation';
 
@@ -68,6 +73,7 @@ export function DeckFormTemplate({
           placeholder: content.descriptionPlaceholder,
           value: form.description,
           onChangeText: form.setDescription,
+          maxLength: DECK_DESCRIPTION_MAX_LENGTH,
         }}
       />
       <IconTextButton label={content.addCardLabel} onPress={onAddCardPress} variant="compact" />

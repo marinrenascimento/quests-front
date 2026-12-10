@@ -87,6 +87,13 @@ export const DECK_CARDS_CONTENT = {
   notFoundMessage: 'Deck Não Encontrado',
 };
 
+/**
+ * Limites de caracteres (RN-036), os mesmos que o back confere: o campo não deixa digitar além.
+ * O nome do deck não tem limite e pode repetir (dois decks com o mesmo nome são decks diferentes).
+ */
+export const DECK_DESCRIPTION_MAX_LENGTH = 120;
+export const CARD_SIDE_MAX_LENGTH = 70;
+
 /** Textos da tela de cadastro de deck (o título é exibido em caixa alta pelo componente) */
 export const DECK_FORM_CONTENT = {
   title: 'Cadastro de Deck',

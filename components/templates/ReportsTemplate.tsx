@@ -58,7 +58,12 @@ export function ReportsTemplate({
         ) : (
           <HoursComparisonCard title={report.hoursComparisonTitle} items={report.hoursComparison} />
         )}
-        <SubjectPerformanceCard title={report.subjectsTitle} subjects={report.subjects} />
+        {/* A chave do período fecha o balão aberto ao trocar entre semanal e mensal */}
+        <SubjectPerformanceCard
+          key={report.period}
+          title={report.subjectsTitle}
+          subjects={report.subjects}
+        />
       </View>
     </HelpLayout>
   );

@@ -17,10 +17,13 @@ export type ChartPoint = {
   value: number;
 };
 
-/** Desempenho em uma matéria, de 0 a 100 */
+/** Desempenho em uma matéria: acertadas, respondidas e a taxa de acerto, de 0 a 100 */
 export type SubjectScore = {
   id: string;
   subject: string;
+  correct: number;
+  /** Questões respondidas na matéria (as em branco não contam, RN-190) */
+  total: number;
   percent: number;
 };
 
@@ -81,4 +84,9 @@ export const REPORT_CONTENT = {
   streakLabel: 'Sequência de Dias',
   /** Sequência de dias, exibida em caixa alta (ex.: "5 DIAS") */
   streakValue: (days: number) => `${days} ${days === 1 ? 'DIA' : 'DIAS'}`,
+  /** Balão da barra de uma matéria (RN-194). Sem questões feitas: "0/0 acertadas". */
+  subjectTooltip: (correct: string, total: string) => `${correct}/${total} acertadas`,
 };
+
+/** Tempo do balão da barra na tela, em ms (RN-194) */
+export const SUBJECT_TOOLTIP_DURATION_MS = 5000;

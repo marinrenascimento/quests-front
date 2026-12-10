@@ -16,7 +16,7 @@ const FORM_FIELDS = ['username', 'password'] as const;
  * dele; os outros (usuário ou senha incorretos, sem conexão) ficam em generalError, para mostrar
  * num aviso. Ignora um novo envio enquanto o anterior não terminar.
  */
-export function useLogin(onSuccess: () => void) {
+export function useLogin(onSuccess?: () => void) {
   const { signIn } = useUser();
   const [fieldErrors, setFieldErrors] = useState<LoginServerErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
@@ -30,7 +30,8 @@ export function useLogin(onSuccess: () => void) {
     try {
       const session = await loginRequest(values);
       await signIn(session, values.remember);
-      onSuccess();
+      // Com a sessão aberta, o layout de (auth) já leva à Home; onSuccess é para um passo a mais
+      onSuccess?.();
     } catch (err) {
       const error = err instanceof ApiError ? err : null;
       const nextFieldErrors: LoginServerErrors = {};

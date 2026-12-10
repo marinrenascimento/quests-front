@@ -6,7 +6,7 @@ Expo SDK 54 + Expo Router 6 + React Native 0.81 + TypeScript strict. Leia també
 
 - Rotas ficam em `app/` (não em `src/app/`). Cada arquivo em `app/` é uma rota, então não coloque componentes, hooks ou utils lá.
 - `_layout.tsx` define o navegador do grupo. Grupos: `(tabs)` e `(auth)`. O Perfil (`app/perfil.tsx`) fica na pilha raiz, por cima das abas, para não descartar a tela de origem (as abas usam `popToTopOnBlur`).
-- Fluxo do login: `(auth)` → `router.replace('/(tabs)')` (replace, não push).
+- Fluxo do login: `(auth)` → `/(tabs)` com replace, não push. Quem leva à Home é o `app/(auth)/_layout.tsx`: com sessão aberta (login que acabou de dar certo ou a guardada pelo "Lembrar de Mim"), ele responde `<Redirect href="/(tabs)" />`. Não navegue de novo no sucesso do login.
 - Atomic Design em `components/atoms`, `components/molecules`, `components/organisms`, `components/templates`:
   - atoms não importam outros componentes de UI do projeto;
   - molecules combinam atoms;

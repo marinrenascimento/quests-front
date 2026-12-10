@@ -13,7 +13,7 @@ const FORM_FIELDS = ['name', 'username', 'email', 'password'] as const;
  * dele no formulário; os outros (sem conexão, erro do servidor) ficam em generalError, para
  * mostrar num aviso. Ignora um novo envio enquanto o anterior não terminar.
  */
-export function useRegister(onSuccess: () => void) {
+export function useRegister(onSuccess: (values: RegisterValues) => void) {
   const [fieldErrors, setFieldErrors] = useState<RegisterServerErrors>({});
   const [generalError, setGeneralError] = useState<string | null>(null);
   const submitting = useRef(false);
@@ -24,7 +24,7 @@ export function useRegister(onSuccess: () => void) {
     setFieldErrors({});
 
     try {
-      // "Lembrar de Mim" não vai para o cadastro: ele só vale no login (RN-005)
+      // "Lembrar de Mim" não vai para o cadastro: o app o leva para o login (RN-005)
       await apiRequest('/auth/register', {
         method: 'POST',
         body: {
@@ -34,7 +34,7 @@ export function useRegister(onSuccess: () => void) {
           password: values.password,
         },
       });
-      onSuccess();
+      onSuccess(values);
     } catch (err) {
       const error = err instanceof ApiError ? err : null;
       const nextFieldErrors: RegisterServerErrors = {};

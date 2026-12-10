@@ -24,13 +24,28 @@ type Props = {
   onForgotPasswordPress: () => void;
   /** Erros devolvidos pelo back para um campo, mostrados abaixo dele */
   serverErrors?: Errors;
+  /**
+   * Valor inicial do "Lembrar de Mim" (padrão: marcado, RN-005). Vindo do cadastro, é o que o
+   * usuário deixou lá; se mudar, a caixa acompanha.
+   */
+  defaultRemember?: boolean;
 };
 
-export function LoginForm({ onSubmit, onRegisterPress, onForgotPasswordPress, serverErrors }: Props) {
+export function LoginForm({
+  onSubmit,
+  onRegisterPress,
+  onForgotPasswordPress,
+  serverErrors,
+  defaultRemember = true,
+}: Props) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
+  const [remember, setRemember] = useState(defaultRemember);
   const [errors, setErrors] = useState<Errors>({});
+
+  useEffect(() => {
+    setRemember(defaultRemember);
+  }, [defaultRemember]);
 
   // Cada resposta de erro do back vem num objeto novo, então mostra de novo mesmo se repetir
   useEffect(() => {

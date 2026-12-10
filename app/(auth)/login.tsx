@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 
 import { AuthHeader } from '@/components/organisms/AuthHeader';
 import { AuthLayout } from '@/components/organisms/AuthLayout';
@@ -10,16 +10,18 @@ import { useSupportModal } from '@/hooks/useSupportModal';
 
 export default function LoginScreen() {
   const support = useSupportModal(SUPPORT_CONTENT.modal);
-  // Usuário e senha conferidos no back: vai para a Home sem deixar o login na pilha (RN-004)
-  const { login, fieldErrors, generalError, clearGeneralError } = useLogin(() =>
-    router.replace('/(tabs)'),
-  );
+  // Vindo do cadastro, o "Lembrar de Mim" começa como ficou lá (RN-005)
+  const { remember } = useLocalSearchParams<{ remember?: string }>();
+  // Usuário e senha conferidos no back: a sessão abre e o layout de (auth) leva à Home, sem deixar
+  // o login na pilha (RN-004)
+  const { login, fieldErrors, generalError, clearGeneralError } = useLogin();
 
   return (
     <AuthLayout header={<AuthHeader heightRatio={0.42} />}>
       <LoginForm
         onSubmit={login}
         serverErrors={fieldErrors}
+        defaultRemember={remember !== '0'}
         onRegisterPress={() => router.push('/register')}
         onForgotPasswordPress={support.open}
       />

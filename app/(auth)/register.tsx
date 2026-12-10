@@ -19,8 +19,16 @@ export default function RegisterScreen() {
     }
   }
 
-  // Conta criada no back (tabela users): volta para o login (RN-007)
-  const { register, fieldErrors, generalError, clearGeneralError } = useRegister(goToLogin);
+  // Conta criada no back (tabela users): volta para o login (RN-007), com o "Lembrar de Mim" como
+  // ficou no cadastro (RN-005). dismissTo volta para o login que está por baixo, sem empilhar outro.
+  const { register, fieldErrors, generalError, clearGeneralError } = useRegister(({ remember }) => {
+    const href = { pathname: '/login', params: { remember: remember ? '1' : '0' } } as const;
+    if (router.canGoBack()) {
+      router.dismissTo(href);
+    } else {
+      router.replace(href);
+    }
+  });
 
   return (
     <AuthLayout header={<AuthHeader heightRatio={0.4} />}>

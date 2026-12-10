@@ -15,12 +15,18 @@ export class ApiError extends Error {
   }
 }
 
+/** Sem conexão com o servidor (sem internet, ou o servidor ainda subindo) (RN-015) */
 const NETWORK_ERROR_MESSAGE =
-  'Não Foi Possível Conectar ao Servidor. Verifique Sua Conexão e Tente Novamente.';
+  'Não Foi Possível Conectar ao Servidor. Ele Pode Estar Iniciando: Tente Novamente em Alguns Segundos.';
+/** O servidor não respondeu dentro do TIMEOUT_MS (RN-015) */
+const TIMEOUT_MESSAGE = 'Servidor Iniciando. Tente Novamente em Alguns Segundos.';
 export const UNEXPECTED_ERROR_MESSAGE = 'Erro Inesperado. Tente Novamente.';
 
-/** Sem resposta neste tempo (ex.: back desligado ou IP errado), desiste e avisa */
-const TIMEOUT_MS = 10000;
+/**
+ * Sem resposta neste tempo, desiste e avisa. O servidor gratuito do Render dorme quando fica parado e
+ * leva até 1 minuto para acordar: a primeira requisição espera esse tempo e não pode ser derrubada.
+ */
+const TIMEOUT_MS = 75000;
 
 /** Tamanho de cada página nas listas do back (o máximo que ele aceita) */
 const PAGE_SIZE = 100;
@@ -66,7 +72,8 @@ export async function apiRequest<T>(
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new ApiError(0, 'NETWORK_ERROR', NETWORK_ERROR_MESSAGE);
+    const message = controller.signal.aborted ? TIMEOUT_MESSAGE : NETWORK_ERROR_MESSAGE;
+    throw new ApiError(0, 'NETWORK_ERROR', message);
   } finally {
     clearTimeout(timeout);
   }

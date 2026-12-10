@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "front",
-    "slug": "front",
+    "name": "Knight of Questions",
+    "slug": "quests",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -20,7 +20,8 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.seugrupo.quests"
+      "package": "com.seugrupo.quests",
+      "versionCode": 1
     },
     "web": {
       "output": "static",
@@ -49,7 +50,7 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "1102a1fe-fccd-4c7a-8d3b-1251fec41c2a"
+        "projectId": "0f1e3129-cfbe-4549-bf90-f42cc61d69f5"
       }
     }
   }

@@ -28,6 +28,7 @@ Versões declaradas no `package.json`:
 | React Native Gesture Handler | `~2.28.0` |
 | React Navigation (native / bottom-tabs) | `^7.1.8` / `^7.4.0` |
 | expo-image | `~3.0.11` |
+| expo-dev-client | `~6.0.21` (para o build de desenvolvimento do EAS) |
 | @expo/vector-icons | `^15.0.3` |
 | TypeScript | `~5.9.2` (modo `strict` ativado) |
 | ESLint | `^9.25.0` com `eslint-config-expo ~10.0.0` |
@@ -40,7 +41,7 @@ Configurações relevantes do `app.json`:
 - `userInterfaceStyle: "automatic"`: tema claro/escuro segue o sistema
 - `orientation: "portrait"`
 
-> O `app.json` ainda usa `name`, `slug` e `scheme` como `"front"`, herdados do template.
+> No `app.json`, o nome do app é `"Knight of Questions"`, o `slug` é `"quests"` (o do projeto no EAS) e o pacote Android é `com.seugrupo.quests`. O `scheme` ainda é `"front"`, herdado do template. Não troque o `slug`, o pacote nem o `extra.eas.projectId`: eles ligam o app ao projeto do EAS, e um APK com outro pacote seria instalado como outro app.
 
 ## Como rodar (Windows / PowerShell)
 
@@ -58,9 +59,11 @@ cd caminho\para\quests\front
 # 2. Instalar as dependências (só na primeira vez ou quando o package.json mudar)
 npm install
 
-# 3. Iniciar o servidor de desenvolvimento
-npx expo start
+# 3. Iniciar o servidor de desenvolvimento no Expo Go
+npx expo start --go
 ```
+
+> Use `--go`: com o `expo-dev-client` instalado, `npx expo start` sozinho abre o app num *development build* (o do perfil `development` do EAS), e não no Expo Go. No terminal do Expo, a tecla `s` também alterna entre os dois.
 
 4. Um **QR code** vai aparecer no terminal.
    - **Android:** abra o Expo Go e use "Scan QR code".
@@ -72,7 +75,7 @@ npx expo start
 - Se não conectar (rede da faculdade, firewall, Wi-Fi com isolamento de clientes etc.), use o modo túnel:
 
   ```powershell
-  npx expo start --tunnel
+  npx expo start --go --tunnel
   ```
 
   O túnel é mais lento, mas funciona mesmo em redes diferentes.
@@ -123,13 +126,47 @@ npx expo install <pacote>   # SEMPRE use para instalar libs (escolhe a versão c
 npx expo lint               # lint (ESLint)
 npx tsc --noEmit            # checagem de tipos
 npx expo-doctor             # diagnosticar problemas de dependências/config
-npx expo start --clear      # iniciar limpando o cache do Metro
+npx expo start --go --clear # iniciar no Expo Go limpando o cache do Metro
 ```
 
 > Não use `npm install <pacote>` para libs do Expo/React Native, use `npx expo install`.
 > O Expo Go só tem os módulos nativos que já vêm nele. Uma lib com código nativo próprio exige um *development build*.
 
 > **Não rode `npm run reset-project`** sem combinar com o grupo: ele move a pasta `app/` atual para `app-example/` e cria uma `app/` vazia.
+
+## Como instalar o APK
+
+O APK serve para testar o app no Android **sem o Expo Go e sem o back rodando no PC**: ele usa a API publicada em `https://quests-back.onrender.com`. O app não está na Play Store.
+
+**Link para baixar:** _(colocar aqui o link da Release do GitHub)_
+
+### Instalação no Android
+
+1. No celular, abra o link acima e baixe o arquivo `.apk`.
+2. Toque no arquivo baixado, pela notificação do download ou pelo app de arquivos.
+3. Se o Android avisar que a instalação de apps de fontes desconhecidas está bloqueada, toque em **Configurações** e ative **Permitir desta fonte** para o app usado no download (por exemplo, o Chrome). Volte e toque em **Instalar**.
+4. Se o **Play Protect** avisar que o app não é seguro ou foi bloqueado, toque em **Mais detalhes** e depois em **Instalar mesmo assim**. O aviso aparece porque o app não veio da Play Store.
+5. Abra o app **Knight of Questions**.
+
+### Usuário de teste
+
+| Usuário | Senha |
+|---------|-------|
+| _(preencher com um usuário do seed)_ | _(preencher)_ |
+
+### Primeiro acesso: o servidor pode estar dormindo
+
+> O servidor gratuito (Render) **dorme depois de 15 minutos sem uso**. O primeiro acesso depois disso **pode levar até 1 minuto**, e o login fica carregando enquanto ele acorda. Se aparecer "Servidor Iniciando. Tente Novamente em Alguns Segundos.", espere um pouco e tente de novo (RN-015).
+
+### Gerar um APK novo (para o grupo)
+
+```powershell
+eas build --platform android --profile preview
+```
+
+- O perfil `preview` do `eas.json` gera um `.apk` de distribuição interna, com `EXPO_PUBLIC_API_URL=https://quests-back.onrender.com` (a API não usa o prefixo `/api`).
+- No fim, o EAS mostra o link do APK. Baixe o arquivo e anexe-o a uma Release do GitHub, que é o link do começo desta seção.
+- O perfil `development` gera um *development build*, para usar com `npx expo start` sem o `--go`. O perfil `production` não é usado: o app não vai para a Play Store.
 
 ## Estrutura de pastas
 
@@ -322,7 +359,7 @@ As importações seguem uma direção só: **atoms ← molecules ← organisms �
   git diff
   ```
 
-> **Atenção:** o `.gitignore` do front ignora `node_modules/`, mas só ignora `.env*.local`. Um arquivo `.env` comum **não** está ignorado hoje, então tome cuidado com ele.
+> O `.gitignore` do front ignora `node_modules/`, os arquivos `.env` e os bancos `*.sqlite`.
 
 ## Checklist: antes de criar uma funcionalidade nova
 

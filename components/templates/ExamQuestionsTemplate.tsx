@@ -1,6 +1,10 @@
 import { Toast } from '@/components/molecules/Toast';
 import { HelpLayout } from '@/components/organisms/HelpLayout';
-import { HeaderAction, ListPageHeader } from '@/components/organisms/ListPageHeader';
+import {
+  HeaderAction,
+  HeaderCircleAction,
+  ListPageHeader,
+} from '@/components/organisms/ListPageHeader';
 import { QuestionCardItem, QuestionGrid } from '@/components/organisms/QuestionGrid';
 import { TopBar } from '@/components/organisms/TopBar';
 import { CardAction, CardActionKey } from '@/constants/decks';
@@ -14,6 +18,11 @@ type Props = {
   emptyMessage: string;
   /** Botões abaixo do título (sem botões quando a prova não existe) */
   headerActions: HeaderAction[];
+  /**
+   * Editar e excluir a prova, no canto direito da linha do título (só para o dono; sem eles,
+   * a linha fica só com o título)
+   */
+  titleActions?: HeaderCircleAction[];
   /** Botões de cada questão (nas provas de vestibular, só o de visualizar) */
   questionActions: CardAction[];
   onQuestionAction: (action: CardActionKey, questionId: string) => void;
@@ -35,6 +44,7 @@ export function ExamQuestionsTemplate({
   questions,
   emptyMessage,
   headerActions,
+  titleActions,
   questionActions,
   onQuestionAction,
   onQuestionPress,
@@ -66,6 +76,7 @@ export function ExamQuestionsTemplate({
             backLabel={backLabel}
             fitTitle
             actions={headerActions}
+            circleActions={titleActions}
           />
         }
       />

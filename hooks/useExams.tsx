@@ -75,6 +75,13 @@ type ExamsData = {
   loadQuestionDetails: (examId: string, questionId: string) => Promise<boolean>;
   /** Cria a prova com as questões no back e devolve a prova criada (null se falhou) */
   createExam: (exam: NewExam) => Promise<Exam | null>;
+  /** Troca o nome de uma prova do usuário (RN-382). Devolve se salvou. */
+  updateExam: (examId: string, title: string) => Promise<boolean>;
+  /**
+   * Exclui uma prova do usuário com as questões dela (RN-383). O histórico e os Relatórios não
+   * mudam (o back guarda o que já foi realizado). Devolve se excluiu.
+   */
+  deleteExam: (examId: string) => Promise<boolean>;
   /** Adiciona uma questão no fim de uma prova e pede o toast em Questões da Prova */
   addQuestion: (examId: string, values: QuestionValues) => Promise<boolean>;
   /** Troca os campos de uma questão, mantendo a posição e o id */
@@ -277,6 +284,43 @@ export function ExamsProvider({ children }: Props) {
     [token, fetchDetailedQuestions, showError],
   );
 
+  const updateExam = useCallback(
+    async (examId: string, title: string) => {
+      try {
+        const record = await apiRequest<ApiExam>(`/exams/${examId}`, {
+          method: 'PATCH',
+          body: { title },
+          token,
+        });
+        setMyRecords((prev) => prev.map((item) => (item.id === examId ? record : item)));
+        return true;
+      } catch (err) {
+        showError(err);
+        return false;
+      }
+    },
+    [token, showError],
+  );
+
+  const deleteExam = useCallback(
+    async (examId: string) => {
+      try {
+        await apiRequest(`/exams/${examId}`, { method: 'DELETE', token });
+        setMyRecords((prev) => prev.filter((item) => item.id !== examId));
+        setQuestionsByExam((prev) => {
+          const next = { ...prev };
+          delete next[examId];
+          return next;
+        });
+        return true;
+      } catch (err) {
+        showError(err);
+        return false;
+      }
+    },
+    [token, showError],
+  );
+
   const addQuestion = useCallback(
     async (examId: string, values: QuestionValues) => {
       try {
@@ -380,6 +424,8 @@ export function ExamsProvider({ children }: Props) {
       allQuestions,
       loadQuestionDetails,
       createExam,
+      updateExam,
+      deleteExam,
       addQuestion,
       updateQuestion,
       deleteQuestion,
@@ -396,6 +442,8 @@ export function ExamsProvider({ children }: Props) {
       allQuestions,
       loadQuestionDetails,
       createExam,
+      updateExam,
+      deleteExam,
       addQuestion,
       updateQuestion,
       deleteQuestion,

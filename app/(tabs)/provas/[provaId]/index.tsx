@@ -2,11 +2,14 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
+import type { QuestionCardItem } from '@/components/organisms/QuestionGrid';
 import { ExamQuestionsTemplate } from '@/components/templates/ExamQuestionsTemplate';
 import { CardActionKey, subjectLabel } from '@/constants/decks';
 import {
+  DELETE_EXAM_CONFIRM_CONTENT,
   DELETE_QUESTION_CONFIRM_CONTENT,
   EXAM_QUESTIONS_CONTENT,
+  EXAM_TITLE_ACTIONS,
   LAST_QUESTION_TOAST,
   Question,
   QUESTION_ACTIONS,
@@ -17,6 +20,9 @@ import { BACK_LABEL } from '@/constants/helpContent';
 import { useExams } from '@/hooks/useExams';
 import { useSubjectNames } from '@/hooks/useSubjects';
 
+/** Prova excluída, mostrada enquanto a tela sai (sem piscar "Prova Não Encontrada") */
+type RemovedExam = { title: string; items: QuestionCardItem[] };
+
 /** Nas provas de vestibular, cada questão só tem o botão de visualizar */
 const VIEW_ONLY_ACTIONS = QUESTION_ACTIONS.filter((action) => action.key === 'view');
 
@@ -24,11 +30,12 @@ const VIEW_ONLY_ACTIONS = QUESTION_ACTIONS.filter((action) => action.key === 'vi
 export default function ExamQuestionsScreen() {
   const router = useRouter();
   const { provaId } = useLocalSearchParams<{ provaId: string }>();
-  // TODO: substituir pela prova e pelas questões vindas do back.
   const {
+    exams,
     getExam,
     getExamQuestions,
     deleteQuestion,
+    deleteExam,
     questionAddedToastExamId,
     hideQuestionAddedToast,
   } = useExams();
@@ -36,6 +43,11 @@ export default function ExamQuestionsScreen() {
   const exam = getExam(provaId);
   // Provas de vestibular não têm adicionar, editar nem excluir questão
   const editable = exam?.origin === 'usuario';
+  // Editar e excluir a prova: só nas que são do usuário (Minhas Provas), nunca nas de vestibular
+  // (RN-386)
+  const owned = exams.some((item) => item.id === provaId);
+  const [removedExam, setRemovedExam] = useState<RemovedExam | null>(null);
+  const [deleteExamVisible, setDeleteExamVisible] = useState(false);
   // Sem prova, getExamQuestions devolve uma lista vazia estável
   const questions = getExamQuestions(provaId);
   // Textos de cada card montados uma vez por lista, fora do renderItem
@@ -72,6 +84,32 @@ export default function ExamQuestionsScreen() {
       router.replace('/(tabs)/provas');
     }
   };
+
+  const handleConfirmDeleteExam = async () => {
+    setDeleteExamVisible(false);
+    if (!exam) {
+      return;
+    }
+    // Exclui no back (RN-383); com erro, o aviso aparece e nada muda
+    const snapshot = { title: exam.title, items: questionItems };
+    if (await deleteExam(exam.id)) {
+      // A prova saiu de Minhas Provas: a tela mostra o que tinha enquanto volta para lá
+      setRemovedExam(snapshot);
+      handleBack();
+    }
+  };
+
+  const titleActions = owned
+    ? EXAM_TITLE_ACTIONS.map((action) => ({
+        ...action,
+        onPress:
+          action.key === 'edit'
+            ? () =>
+                // push: as questões ficam por baixo e o Editar Prova volta para elas
+                router.push({ pathname: '/(tabs)/provas/[provaId]/editar', params: { provaId } })
+            : () => setDeleteExamVisible(true),
+      }))
+    : [];
 
   const openQuestion = useCallback(
     (questionId: string) =>
@@ -118,8 +156,8 @@ export default function ExamQuestionsScreen() {
   return (
     <>
       <ExamQuestionsTemplate
-        title={exam?.title ?? ''}
-        questions={questionItems}
+        title={exam?.title ?? removedExam?.title ?? ''}
+        questions={exam ? questionItems : (removedExam?.items ?? [])}
         emptyMessage={
           exam ? EXAM_QUESTIONS_CONTENT.emptyMessage : EXAM_QUESTIONS_CONTENT.notFoundMessage
         }
@@ -153,6 +191,7 @@ export default function ExamQuestionsScreen() {
               ]
             : []
         }
+        titleActions={titleActions}
         questionActions={editable ? QUESTION_ACTIONS : VIEW_ONLY_ACTIONS}
         onQuestionAction={handleQuestionAction}
         onQuestionPress={openQuestion}
@@ -184,6 +223,17 @@ export default function ExamQuestionsScreen() {
         }}
         // Só fecha: a questão continua na prova
         onCancel={() => setDeleteVisible(false)}
+      />
+      <ConfirmModal
+        visible={deleteExamVisible}
+        title={DELETE_EXAM_CONFIRM_CONTENT.title}
+        highlight={exam?.title ?? removedExam?.title ?? ''}
+        description={DELETE_EXAM_CONFIRM_CONTENT.description}
+        confirmLabel={DELETE_EXAM_CONFIRM_CONTENT.confirmLabel}
+        cancelLabel={DELETE_EXAM_CONFIRM_CONTENT.cancelLabel}
+        onConfirm={handleConfirmDeleteExam}
+        // Só fecha: a prova continua como estava
+        onCancel={() => setDeleteExamVisible(false)}
       />
     </>
   );

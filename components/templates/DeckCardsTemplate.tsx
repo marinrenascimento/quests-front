@@ -3,7 +3,11 @@ import { useRouter } from 'expo-router';
 import { Toast } from '@/components/molecules/Toast';
 import { FlashcardCardItem, FlashcardGrid } from '@/components/organisms/FlashcardGrid';
 import { HelpLayout } from '@/components/organisms/HelpLayout';
-import { HeaderAction, ListPageHeader } from '@/components/organisms/ListPageHeader';
+import {
+  HeaderAction,
+  HeaderCircleAction,
+  ListPageHeader,
+} from '@/components/organisms/ListPageHeader';
 import { TopBar } from '@/components/organisms/TopBar';
 import { CardAction, CardActionKey } from '@/constants/decks';
 import { useTopBarNavigation } from '@/hooks/useTopBarNavigation';
@@ -17,6 +21,11 @@ type Props = {
   emptyMessage: string;
   /** Botões abaixo do título (sem botões quando o deck não existe) */
   headerActions: HeaderAction[];
+  /**
+   * Editar e excluir o deck, no canto direito da linha do título (só para o dono; sem eles,
+   * a linha fica só com o título)
+   */
+  titleActions?: HeaderCircleAction[];
   cardActions: CardAction[];
   onCardAction: (action: CardActionKey, cardId: string) => void;
   /** Toast no topo do conteúdo (ex.: depois de adicionar um card). Opcional. */
@@ -35,6 +44,7 @@ export function DeckCardsTemplate({
   cards,
   emptyMessage,
   headerActions,
+  titleActions,
   cardActions,
   onCardAction,
   toast,
@@ -73,6 +83,7 @@ export function DeckCardsTemplate({
             backLabel={backLabel}
             fitTitle
             actions={headerActions}
+            circleActions={titleActions}
           />
         }
       />

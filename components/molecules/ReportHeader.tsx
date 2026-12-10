@@ -2,9 +2,11 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { StyleSheet, View } from 'react-native';
 
 import { BackButton } from '@/components/atoms/BackButton';
+import { CircleIconButton } from '@/components/atoms/CircleIconButton';
 import { IconButton } from '@/components/atoms/IconButton';
 import { IconTextButton } from '@/components/atoms/IconTextButton';
 import { PixelText } from '@/components/atoms/PixelText';
+import type { CardAction } from '@/constants/decks';
 import { IconName } from '@/constants/helpContent';
 import { Palette } from '@/constants/theme';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
@@ -21,6 +23,11 @@ type Props = {
   actionLabel?: string;
   /** Botão de texto verde escuro à direita, com a largura do texto (ex.: "Encerrar Revisão") */
   textAction?: { label: string; onPress: () => void };
+  /**
+   * Botões circulares à direita, iguais aos dos cards (ex.: editar e excluir o deck). Opcional:
+   * sem botões, o título vai até a margem.
+   */
+  circleActions?: (CardAction & { onPress: () => void })[];
   /**
    * Ícone pequeno e só decorativo à direita (ex.: olho do Visualizar Card): sem toque e fora do
    * leitor de tela. Opcional.
@@ -42,6 +49,8 @@ const TITLE_LETTER_SPACING = 0.8;
 const TITLE_LINE_HEIGHT = 13;
 const TITLE_GAP = 10;
 const ACTION_ICON_SIZE = 22;
+/** Vão entre os botões circulares: o mesmo dos botões de cada card */
+const CIRCLE_ACTIONS_GAP = 3;
 const INDICATOR_ICON_SIZE = 16;
 /** Menor escala da fonte do título com fitTitle */
 const MIN_TITLE_SCALE = 0.6;
@@ -59,6 +68,7 @@ export function ReportHeader({
   onAction,
   actionLabel,
   textAction,
+  circleActions = [],
   indicatorIcon,
   titleLines = 1,
   fitTitle = false,
@@ -103,6 +113,18 @@ export function ReportHeader({
           variant="compact"
         />
       ) : null}
+      {circleActions.length > 0 ? (
+        <View style={[styles.circleActions, { gap: scale(CIRCLE_ACTIONS_GAP) }]}>
+          {circleActions.map((action) => (
+            <CircleIconButton
+              key={action.key}
+              icon={action.icon}
+              accessibilityLabel={action.label}
+              onPress={action.onPress}
+            />
+          ))}
+        </View>
+      ) : null}
       {indicatorIcon ? (
         <View
           accessible={false}
@@ -128,5 +150,8 @@ const styles = StyleSheet.create({
   // Ocupa o espaço entre os botões; se não couber, termina em reticências
   title: {
     flex: 1,
+  },
+  circleActions: {
+    flexDirection: 'row',
   },
 });

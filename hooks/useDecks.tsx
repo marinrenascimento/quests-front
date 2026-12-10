@@ -29,6 +29,10 @@ type DecksData = {
   getDeckCards: (deck: Deck) => DeckCard[];
   /** Cria o deck com os cards no back e devolve o deck criado (null se falhou: o aviso aparece) */
   createDeck: (deck: NewDeck) => Promise<Deck | null>;
+  /** Troca o nome e a descrição do deck (RN-380). Devolve se salvou. */
+  updateDeck: (deckId: string, values: DeckEdit) => Promise<boolean>;
+  /** Exclui o deck com todos os cards (RN-381). Devolve se excluiu. */
+  deleteDeck: (deckId: string) => Promise<boolean>;
   /**
    * Adiciona um card no fim de um deck e pede o toast de sucesso em Cards do Deck. Devolve se
    * salvou.
@@ -68,6 +72,9 @@ export type DisciplineStudy = {
 };
 
 const DecksContext = createContext<DecksData | null>(null);
+
+/** Valores do deck que podem ser editados: os cards têm a própria edição */
+export type DeckEdit = { title: string; description: string };
 
 /** Valores do card que podem ser editados (os do formulário, já conferidos) */
 export type CardEdit = Omit<LinkedCard, 'id'>;
@@ -160,6 +167,44 @@ export function DecksProvider({ children }: Props) {
       } catch (err) {
         showError(err);
         return null;
+      }
+    },
+    [token, showError],
+  );
+
+  const updateDeck = useCallback(
+    async (deckId: string, values: DeckEdit) => {
+      try {
+        const updated = await apiRequest<ApiDeck>(`/decks/${deckId}`, {
+          method: 'PATCH',
+          body: values,
+          token,
+        });
+        // Meus Decks, Cards do Deck e a revisão leem o nome novo da mesma fonte
+        setDeckRecords((prev) => prev.map((deck) => (deck.id === deckId ? updated : deck)));
+        return true;
+      } catch (err) {
+        showError(err);
+        return false;
+      }
+    },
+    [token, showError],
+  );
+
+  const deleteDeck = useCallback(
+    async (deckId: string) => {
+      try {
+        await apiRequest(`/decks/${deckId}`, { method: 'DELETE', token });
+        setDeckRecords((prev) => prev.filter((deck) => deck.id !== deckId));
+        setCardsByDeck((prev) => {
+          const next = { ...prev };
+          delete next[deckId];
+          return next;
+        });
+        return true;
+      } catch (err) {
+        showError(err);
+        return false;
       }
     },
     [token, showError],
@@ -264,6 +309,8 @@ export function DecksProvider({ children }: Props) {
       decks,
       getDeckCards,
       createDeck,
+      updateDeck,
+      deleteDeck,
       addCardToDeck,
       updateCard,
       deleteCard,
@@ -277,6 +324,8 @@ export function DecksProvider({ children }: Props) {
       decks,
       getDeckCards,
       createDeck,
+      updateDeck,
+      deleteDeck,
       addCardToDeck,
       updateCard,
       deleteCard,

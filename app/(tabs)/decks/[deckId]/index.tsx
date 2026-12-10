@@ -9,8 +9,10 @@ import {
   CardActionKey,
   Deck,
   DECK_CARDS_CONTENT,
+  DECK_TITLE_ACTIONS,
   DeckCard,
   DELETE_CARD_CONFIRM_CONTENT,
+  DELETE_DECK_CONFIRM_CONTENT,
   LINKED_CARD_TOAST,
   subjectLabel,
 } from '@/constants/decks';
@@ -24,8 +26,14 @@ type RemovedDeck = { deck: Deck; items: FlashcardCardItem[] };
 export default function DeckCardsScreen() {
   const router = useRouter();
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
-  const { decks, getDeckCards, deleteCard, cardAddedToastDeckId, hideCardAddedToast } =
-    useDecks();
+  const {
+    decks,
+    getDeckCards,
+    deleteCard,
+    deleteDeck,
+    cardAddedToastDeckId,
+    hideCardAddedToast,
+  } = useDecks();
   // Mesmo catálogo de disciplinas e conteúdos do formulário (o do back)
   const { disciplineNames, contentNames } = useSubjectNames();
   const deck = decks.find((item) => item.id === deckId);
@@ -48,6 +56,7 @@ export default function DeckCardsScreen() {
   const [cardToDelete, setCardToDelete] = useState<DeckCard | null>(null);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [removedDeck, setRemovedDeck] = useState<RemovedDeck | null>(null);
+  const [deleteDeckVisible, setDeleteDeckVisible] = useState(false);
   const shownDeck = deck ?? removedDeck?.deck;
 
   // Saindo da tela antes do toast sumir, o aviso não fica pendente para a próxima visita
@@ -77,6 +86,33 @@ export default function DeckCardsScreen() {
       leaveToDecks();
     }
   };
+
+  const handleConfirmDeleteDeck = async () => {
+    setDeleteDeckVisible(false);
+    if (!deck) {
+      return;
+    }
+    // Exclui no back o deck e todos os cards (RN-381); com erro, o aviso aparece e nada muda
+    const items = cardItems;
+    if (await deleteDeck(deck.id)) {
+      // O deck saiu de Meus Decks: a tela mostra o que tinha enquanto volta para lá
+      setRemovedDeck({ deck, items });
+      leaveToDecks();
+    }
+  };
+
+  // Só o dono vê a caneta e a lixeira do deck; Meus Decks só tem decks do próprio usuário (RN-386)
+  const titleActions = deck
+    ? DECK_TITLE_ACTIONS.map((action) => ({
+        ...action,
+        onPress:
+          action.key === 'edit'
+            ? () =>
+                // push: os cards do deck ficam por baixo e o Editar Deck volta para eles
+                router.push({ pathname: '/(tabs)/decks/[deckId]/editar', params: { deckId } })
+            : () => setDeleteDeckVisible(true),
+      }))
+    : [];
 
   // Estável (os cards de um deck vêm do cache), para não re-renderizar a lista inteira
   const handleCardAction = useCallback(
@@ -142,6 +178,7 @@ export default function DeckCardsScreen() {
               ]
             : []
         }
+        titleActions={titleActions}
         cardActions={deck ? CARD_ACTIONS : []}
         onCardAction={handleCardAction}
         // Depois de salvar um card no "Adicionar Card" deste deck
@@ -162,6 +199,17 @@ export default function DeckCardsScreen() {
         onConfirm={handleConfirmDelete}
         // Só fecha: o card continua no deck
         onCancel={() => setDeleteVisible(false)}
+      />
+      <ConfirmModal
+        visible={deleteDeckVisible}
+        title={DELETE_DECK_CONFIRM_CONTENT.title}
+        highlight={shownDeck?.title ?? ''}
+        description={DELETE_DECK_CONFIRM_CONTENT.description}
+        confirmLabel={DELETE_DECK_CONFIRM_CONTENT.confirmLabel}
+        cancelLabel={DELETE_DECK_CONFIRM_CONTENT.cancelLabel}
+        onConfirm={handleConfirmDeleteDeck}
+        // Só fecha: o deck continua como estava
+        onCancel={() => setDeleteDeckVisible(false)}
       />
     </>
   );

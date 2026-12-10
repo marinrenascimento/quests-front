@@ -8,7 +8,7 @@ import { ExamsProvider } from '@/hooks/useExams';
 // (vestibulares); Configurar Prova por Disciplina (disciplina/index); as questões de uma prova
 // ([provaId]/index) e, por cima delas, a realização da prova ([provaId]/estudar), o Adicionar
 // Questão da prova ([provaId]/questao), o Visualizar Questão ([provaId]/questoes/[questaoId]/index)
-// e o Editar Questão ([provaId]/questoes/[questaoId]/editar). O estudo por disciplina abre a mesma
+// o Editar Questão ([provaId]/questoes/[questaoId]/editar) e o Editar Prova ([provaId]/editar). O estudo por disciplina abre a mesma
 // realização da prova, com o id reservado da prova temporária. As rotas fixas têm prioridade
 // sobre [provaId]. Sem header nativo: o TopBar fica dentro de cada tela. O ExamsProvider é a fonte
 // única das provas e questões e o ExamCreationProvider guarda o rascunho da prova em criação.

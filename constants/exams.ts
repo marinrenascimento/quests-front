@@ -1,4 +1,4 @@
-import { CARD_ACTIONS, CardAction, CardActionKey } from '@/constants/decks';
+import { CARD_ACTIONS, CardAction, CardActionKey, DECK_TITLE_ACTIONS } from '@/constants/decks';
 import type { IconName } from '@/constants/helpContent';
 import { Palette } from '@/constants/theme';
 
@@ -220,6 +220,36 @@ export const EXAM_FORM_CONTENT = {
 };
 
 export type ExamFormContent = typeof EXAM_FORM_CONTENT;
+
+/**
+ * Textos do Editar Prova (RN-382): o nome é o único campo da prova no cadastro (disciplina, conteúdo
+ * e dificuldade são de cada questão, que tem a própria caneta)
+ */
+export const EDIT_EXAM_CONTENT = {
+  title: 'Editar Prova',
+  nameLabel: EXAM_FORM_CONTENT.nameLabel,
+  namePlaceholder: EXAM_FORM_CONTENT.namePlaceholder,
+  nameRequired: EXAM_FORM_CONTENT.nameRequired,
+  saveLabel: EXAM_FORM_CONTENT.saveLabel,
+  cancelLabel: EXAM_FORM_CONTENT.cancelLabel,
+  notFoundMessage: 'Prova Não Encontrada',
+};
+
+/** Modal ao sair do Editar Prova com alteração não salva */
+export const DISCARD_EXAM_EDIT_CONFIRM_CONTENT = {
+  title: 'Tem Certeza que Deseja Sair sem Salvar as Alterações Dessa Prova?',
+  confirmLabel: 'Sim',
+  cancelLabel: 'Não',
+};
+
+/** Modal da lixeira do cabeçalho de Questões da Prova (RN-383): o destaque é o nome da prova */
+export const DELETE_EXAM_CONFIRM_CONTENT = {
+  title: 'Tem Certeza que Deseja Excluir a Prova:',
+  description:
+    'As questões desta prova também serão excluídas. O histórico e os relatórios das provas já feitas não mudam. Essa ação não pode ser desfeita.',
+  confirmLabel: 'Excluir',
+  cancelLabel: 'Cancelar',
+};
 
 /** Modal ao cancelar (ou voltar de) Criar Nova Prova com questão adicionada */
 export const CANCEL_EXAM_CONFIRM_CONTENT = {
@@ -457,4 +487,10 @@ const QUESTION_ACTION_LABELS: Record<CardActionKey, string> = {
 export const QUESTION_ACTIONS: CardAction[] = CARD_ACTIONS.map((action) => ({
   ...action,
   label: QUESTION_ACTION_LABELS[action.key],
+}));
+
+/** Botões do cabeçalho de Questões da Prova, só para o dono (RN-386): editar e excluir a prova */
+export const EXAM_TITLE_ACTIONS: CardAction[] = DECK_TITLE_ACTIONS.map((action) => ({
+  ...action,
+  label: action.key === 'edit' ? 'Editar Prova' : 'Excluir Prova',
 }));

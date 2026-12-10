@@ -119,6 +119,38 @@ export const CANCEL_DECK_CONFIRM_CONTENT = {
 
 export type DeckFormContent = typeof DECK_FORM_CONTENT;
 
+/**
+ * Textos do Editar Deck (RN-380): os mesmos campos do cadastro, já preenchidos. Os cards não são
+ * editados aqui: cada um tem a própria caneta em Cards do Deck.
+ */
+export const EDIT_DECK_CONTENT = {
+  title: 'Editar Deck',
+  nameLabel: DECK_FORM_CONTENT.nameLabel,
+  namePlaceholder: DECK_FORM_CONTENT.namePlaceholder,
+  nameRequired: DECK_FORM_CONTENT.nameRequired,
+  descriptionLabel: DECK_FORM_CONTENT.descriptionLabel,
+  descriptionPlaceholder: DECK_FORM_CONTENT.descriptionPlaceholder,
+  saveLabel: DECK_FORM_CONTENT.saveLabel,
+  cancelLabel: DECK_FORM_CONTENT.cancelLabel,
+  notFoundMessage: 'Deck Não Encontrado',
+};
+
+/** Modal ao sair do Editar Deck com alteração não salva */
+export const DISCARD_DECK_EDIT_CONFIRM_CONTENT = {
+  title: 'Tem Certeza que Deseja Sair sem Salvar as Alterações Desse Deck?',
+  confirmLabel: 'Sim',
+  cancelLabel: 'Não',
+};
+
+/** Modal da lixeira do cabeçalho de Cards do Deck (RN-381): o destaque é o nome do deck */
+export const DELETE_DECK_CONFIRM_CONTENT = {
+  title: 'Tem Certeza que Deseja Excluir o Deck:',
+  description:
+    'Todos os cards deste deck também serão excluídos. Essa ação não pode ser desfeita.',
+  confirmLabel: 'Excluir',
+  cancelLabel: 'Cancelar',
+};
+
 /** Toast mostrado no cadastro de deck depois de salvar um card */
 export const LINKED_CARD_TOAST = 'Card Vinculado com Sucesso!';
 
@@ -217,6 +249,15 @@ export type CardAction = {
   /** Rótulo de acessibilidade do botão */
   label: string;
 };
+
+/**
+ * Botões circulares do cabeçalho de Cards do Deck, só para o dono (RN-386): editar e excluir o
+ * deck inteiro, iguais aos de cada card
+ */
+export const DECK_TITLE_ACTIONS: CardAction[] = [
+  { key: 'edit', icon: 'pencil', label: 'Editar Deck' },
+  { key: 'delete', icon: 'trash-can-outline', label: 'Excluir Deck' },
+];
 
 /** Botões circulares de cada card, na ordem do mockup */
 export const CARD_ACTIONS: CardAction[] = [

@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { IconTextButton } from '@/components/atoms/IconTextButton';
 import { ReportHeader } from '@/components/molecules/ReportHeader';
+import type { CardAction } from '@/constants/decks';
 import { GRID_GAP } from '@/hooks/useGridLayout';
 import { HELP_MOCKUP_WIDTH, useMockupScale } from '@/hooks/useMockupScale';
 
@@ -10,6 +11,9 @@ export type HeaderAction = {
   label: string;
   onPress: () => void;
 };
+
+/** Botão circular na linha do título (ex.: editar e excluir o deck), igual aos dos cards */
+export type HeaderCircleAction = CardAction & { onPress: () => void };
 
 type Props = {
   title: string;
@@ -21,6 +25,8 @@ type Props = {
   actions?: HeaderAction[];
   /** Botão com a largura do texto, à direita do título (opcional) */
   titleAction?: HeaderAction;
+  /** Botões circulares no canto direito da linha do título (opcional) */
+  circleActions?: HeaderCircleAction[];
 };
 
 // Medidas do mockup de Meus Decks convertidas para a escala da Help, em px
@@ -40,6 +46,7 @@ export function ListPageHeader({
   fitTitle,
   actions = [],
   titleAction,
+  circleActions,
 }: Props) {
   const { scale } = useMockupScale(HELP_MOCKUP_WIDTH);
 
@@ -51,6 +58,7 @@ export function ListPageHeader({
         backLabel={backLabel}
         fitTitle={fitTitle}
         textAction={titleAction}
+        circleActions={circleActions}
       />
       {actions.length > 0 ? (
         <View style={[styles.buttons, { gap: scale(GRID_GAP), marginTop: scale(BUTTONS_TOP) }]}>

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { ConfirmModal } from '@/components/organisms/ConfirmModal';
 import { StudySessionTemplate } from '@/components/templates/StudySessionTemplate';
@@ -12,6 +12,10 @@ import {
 import { useDecks } from '@/hooks/useDecks';
 import { useReviewSession } from '@/hooks/useReviewSession';
 import { useStudySession } from '@/hooks/useStudySession';
+import { buildReviewQueue } from '@/utils/reviewQueue';
+
+/** Fila vazia estável (sem estudo configurado) */
+const NO_CARDS: never[] = [];
 
 /**
  * Revisão do estudo por disciplina: a mesma revisão de um deck (template, hook e modal), com o
@@ -29,8 +33,13 @@ export default function DisciplineStudyScreen() {
       : null,
     completed,
   );
-  // Sem repetições por dificuldade (só na revisão de um deck), mas a marcação fica salva no card
-  const session = useStudySession(disciplineStudy?.cards ?? [], {
+  // Mesma regra da revisão de um deck (RN-171): os cards sorteados entram com as repetições da
+  // dificuldade salva, e marcar uma dificuldade durante o estudo já muda a fila
+  const queue = useMemo(
+    () => (disciplineStudy ? buildReviewQueue(disciplineStudy.cards) : NO_CARDS),
+    [disciplineStudy],
+  );
+  const session = useStudySession(queue, {
     onSaveDifficulty: (card, difficulty) =>
       saveCardDifficulty(card, difficulty, reviewSession.sessionId),
   });

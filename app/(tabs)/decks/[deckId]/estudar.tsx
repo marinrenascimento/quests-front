@@ -23,8 +23,9 @@ export default function StudyScreen() {
   const { deckId } = useLocalSearchParams<{ deckId: string }>();
   const { decks, saveCardDifficulty } = useDecks();
   const deck = decks.find((item) => item.id === deckId);
-  // Fila montada pelo back uma vez, ao abrir (RN-171): o que for marcado agora só muda as
-  // próximas revisões. Cada card respondido leva o deck ao topo dos acessos recentes (RN-117).
+  // Fila inicial montada pelo back, com as repetições das dificuldades salvas (RN-171). Marcar uma
+  // dificuldade durante a revisão já muda a fila (useStudySession). Cada card respondido leva o
+  // deck ao topo dos acessos recentes (RN-117).
   const review = useApiQuery<{ queue: ApiCard[] }>(deck ? `/decks/${deck.id}/review` : null);
   const queue = useMemo(() => review.data?.queue.map(toDeckCard) ?? null, [review.data]);
   const [confirmVisible, setConfirmVisible] = useState(false);
